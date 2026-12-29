@@ -115,9 +115,11 @@ function draw(d) {
   $("done").style.width = `${Math.min(100, d.live ? 100 : d.frame / 35.4)}%`;
   if (d.packet.length > 1) {
     $("bytes").textContent = [...d.packet].map((b) => b.toString(16).padStart(2, "0")).join(" ");
-    $("sent").textContent = d.sent.toLocaleString("en-US");
+    $("sent").textContent = String(d.sent).padStart(6, "0");
   }
-  $("pc").textContent = `$${d.pc.toString(16).toUpperCase().padStart(4, "0")}, ${d.pc < 0x2000 ? "injected code" : "Nintendo's code"}`;
+  $("pc").textContent = `$${d.pc.toString(16).toUpperCase().padStart(4, "0")}`;
+  $("who").textContent = d.pc < 0x2000 ? "Our code" : "The game";
+  $("world").textContent = d.live ? "1-2" : `${ram[0x75f] + 1}-${ram[0x75c] + 1}`;
   if (d.hung) say("The program crashed. The next request starts it fresh.", true);
   else say(d.live ? ONLINE ? "Glitched. The game now runs our code. Try an example." : "Glitched. Ask your agent for anything, or try an example." : d.frame > 3440 ? "Glitch triggered. Sending code in through the controller." : "Playing a recorded run to the glitch in World 1-2.");
 }
@@ -249,7 +251,7 @@ async function handle({ id, name, args }) {
       if (!now.live || !playing) result = { ...ready, isError: true };
       else {
         result = await use(name, args);
-        if (name === "draw" || name === "run_6502") shown = "";
+        if (name === "draw" || name === "run_6502") { shown = ""; pick(); }
       }
     }
   } catch (x) { result = text(x.message, true); }
@@ -318,9 +320,10 @@ for (const b of document.querySelectorAll(".copy")) b.onclick = async () => {
 
 // ---- Examples ----
 let chosen = null;
+const pick = (x) => { for (const b of $("examples").children) b.classList.toggle("on", b.x === x); };
 async function example(x) {
   chosen = x;
-  $("doing").textContent = x.doing;
+  pick(x);
   if (!rom) { say("Drop your Super Mario Bros. ROM on the screen and this example starts."); return $("rom").focus(); }
   if (!playing) setPlaying(true);
   try {
@@ -331,7 +334,7 @@ async function example(x) {
     for (const [name, args] of x.steps) { const r = await use(name, args); if (r.isError) throw new Error(r.content[0].text); }
   } catch (err) { say(err.message, true); }
 }
-for (const x of EXAMPLES) { const b = document.createElement("button"); b.textContent = x.name; b.onclick = () => example(x); $("examples").append(b); }
+for (const x of EXAMPLES) { const b = document.createElement("button"); b.x = x; b.textContent = x.name; const s = document.createElement("span"); s.textContent = x.doing; b.append(s); b.onclick = () => example(x); $("examples").append(b); }
 
 // ---- Sharing. X links can only carry text, so the video or picture is saved for the user to attach. ----
 const saved = (t) => { $("saved").textContent = t; };
@@ -348,7 +351,7 @@ $("share").onclick = () => {
   const what = asked.length > 80 ? asked.slice(0, 79) + "…" : asked;
   $("post").value = `${shown ? `"${shown}" is running` : what ? `I asked my AI agent for "${what}" and it appeared` : ONLINE ? "I'm running new code" : "My AI agent is running its own code"} live inside Super Mario Bros., through the World 1-2 glitch.\n\nBy @LazyChillZone. Try it: ${SITE}`;
   if (!FILM) { $("clip").disabled = true; saved("This browser cannot save a video that X accepts. Save a picture, or use a current Chrome or Edge for video. Nothing is posted until you press Post on X."); }
-  $("post").focus();
+  $("post").focus(); $("post").setSelectionRange(0, 0); $("post").scrollTop = 0;
 };
 $("tox").onclick = () => { $("tox").href = `https://x.com/intent/post?text=${encodeURIComponent($("post").value)}`; };
 $("still").onclick = () => copy(document.createElement("canvas")).canvas.toBlob((b) => { save(b, "smb1-live-ace.png"); saved("Picture saved to your downloads. Open X and add it to your post."); });

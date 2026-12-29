@@ -20,7 +20,7 @@ const PORT = +(process.env.ACE_PORT || 8791), URL_ = `http://localhost:${PORT}`;
 // npx runs from a cache that can be emptied, so "setup" puts a copy in the home folder for agents to use.
 const HERE = fileURLToPath(import.meta.url), CACHED = /[\\/]_npx[\\/]/.test(HERE), HOME = join(homedir(), ".smb1-live-ace");
 const SELF = (CACHED ? join(HOME, "ace.mjs") : HERE).replaceAll("\\", "/"), RUN = CACHED ? "npx --allow-git=root github:hoodbroskillson/smb1-live-ace" : `node "${SELF}"`;
-const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", wasm: "application/wasm", txt: "text/plain; charset=utf-8", svg: "image/svg+xml", png: "image/png", gif: "image/gif" };
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", wasm: "application/wasm", txt: "text/plain; charset=utf-8", svg: "image/svg+xml", png: "image/png", gif: "image/gif", ttf: "font/ttf" };
 
 const GUIDE = `You are drawing on a real, unmodified Super Mario Bros. running in an emulated NES. A glitch in World 1-2 let a small
 resident program into its RAM. Everything you send arrives through the controller port, about 130 bytes per frame.

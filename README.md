@@ -24,8 +24,7 @@ Paste this into Claude Code or Codex (Codex is also in the ChatGPT desktop app):
 
 ```text
 Set up SMB1 live ACE for me: https://github.com/hoodbroskillson/smb1-live-ace
-Read AGENTS.md in that repo and follow it. I'm a beginner, so do every step you can yourself, and ask me before installing anything.
-When the page is open, tell me how to add my own Super Mario Bros. ROM. Then ask me what I want to see and make it appear in the game.
+Read AGENTS.md in that repo and follow it.
 ```
 
 Your agent does the rest and may ask you to approve a few steps. Chats on claude.ai and chatgpt.com can't do this, because they can't run things on your computer.
