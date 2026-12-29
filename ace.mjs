@@ -319,13 +319,16 @@ const LINKS = ["https://x.com/", "https://open.spotify.com/", "https://github.co
 function start(cmd, args) { return new Promise((ok) => { const p = spawn(cmd, args, { stdio: "ignore", detached: true }); p.on("error", () => ok(false)); p.on("spawn", () => { p.unref(); ok(true); }); }); }
 /** Opens an address in the user's normal browser. */
 const visit = (url) => process.platform === "win32" ? start("rundll32", ["url.dll,FileProtocolHandler", url]) : start(process.platform === "darwin" ? "open" : "xdg-open", [url]);
+// The window only ever shows this page. Without these, the browser fills its folder with 140 MB of extras.
+const SLIM = ["--disable-component-update", "--disable-extensions", "--disable-default-apps", "--disable-background-networking", "--disable-sync", "--disk-cache-size=20000000",
+  "--disable-features=OptimizationGuideModelDownloading,OptimizationHintsFetching,OptimizationHints,OptimizationTargetPrediction"];
 /** Opens the page in a window of its own, because a normal tab stays silent until somebody clicks on it. */
 async function browse() {
   const { env } = process, win = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA].filter(Boolean);
   const all = process.platform === "win32" ? ["Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"].flatMap((f) => win.map((d) => join(d, f)))
     : process.platform === "darwin" ? ["Google Chrome", "Microsoft Edge"].map((n) => `/Applications/${n}.app/Contents/MacOS/${n}`) : ["google-chrome", "chromium", "microsoft-edge"].map((n) => `/usr/bin/${n}`);
   const app = env.ACE_BROWSER === "default" ? null : all.find(existsSync);
-  if (app && await start(app, [`--app=${URL_}/?window`, `--user-data-dir=${join(HOME, "window")}`, "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check", "--window-size=1100,900"])) return;
+  if (app && await start(app, [`--app=${URL_}/?window`, `--user-data-dir=${join(HOME, "window")}`, "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check", "--window-size=1100,900", ...SLIM])) return;
   await visit(URL_);
 }
 
