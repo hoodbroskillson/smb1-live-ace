@@ -1,7 +1,9 @@
 import { assemble, font } from "./asm.js";
 import { NAMES, USER } from "./monitor.js";
 import { compose, HOLD, LIMIT } from "./feeder.js";
-import { sheet } from "./encode.js";
+import { render, sheet } from "./encode.js";
+import { FPS, rehearse } from "./film.js";
+import { load, master, measure, mouth, describe } from "./sound.js";
 import { EXAMPLES } from "./examples.js";
 import { recall, remember, forget } from "./store.js";
 const $ = (id) => document.getElementById(id);
@@ -35,11 +37,10 @@ async function openRom(file) {
   try {
     const all = new Uint8Array(await file.arrayBuffer()), body = all.length === 40976 ? all.slice(16) : all;
     const sum = body.length === 40960 && [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    if (sum !== GAME) return say("That file is not the right version. This needs an unmodified Super Mario Bros. (World) .nes file, not a zip.", true);
+    if (sum !== GAME) return say("That file is not the right version. This needs an unmodified copy of Super Mario Bros. (World), and not in a zip.", true);
     const clean = new Uint8Array(40976); clean.set(HEADER); clean.set(body, 16);
     await begin(clean);
     remember("rom", clean);
-    if (chosen) example(chosen);
   } catch (x) { say(x.message, true); }
 }
 async function begin(data) {
@@ -96,7 +97,7 @@ const palette = (bg) => Uint8Array.from([...bg, ...INKS.flatMap((i) => [bg[0], .
 function setPlaying(on, quiet) { playing = on; $("play").textContent = on ? "Pause" : "Play"; if (!quiet) post({ type: "play", on }); }
 
 function draw(d) {
-  now = { frame: d.frame, live: d.live, hung: d.hung, sent: d.sent, pc: d.pc }; ram = d.ram;
+  now = { frame: d.frame, live: d.live, hung: d.hung, sent: d.sent, pc: d.pc, film: d.film }; ram = d.ram;
   for (let i = 0; i < dots.length; i++) dots[i] = colors[d.pixels[i]];
   screen.putImageData(image, 0, 0);
   if (tape) tape.drawImage($("screen"), 0, 0, tape.canvas.width, tape.canvas.height);
@@ -121,6 +122,7 @@ function draw(d) {
   $("who").textContent = d.pc < 0x2000 ? "Our code" : "The game";
   $("world").textContent = d.live ? "1-2" : `${ram[0x75f] + 1}-${ram[0x75c] + 1}`;
   if (d.hung) say("The program crashed. The next request starts it fresh.", true);
+  else if (d.film) say("Show time. Sound and pictures go in through the controller port.");
   else say(d.live ? ONLINE ? "Glitched. The game now runs our code. Try an example." : "Glitched. Ask your agent for anything, or try an example." : d.frame > 3440 ? "Glitch triggered. Sending code in through the controller." : "Playing a recorded run to the glitch in World 1-2.");
 }
 const setPad = () => worker && post({ type: "pad", pad: now.live ? held | forced : 0 });
@@ -173,15 +175,83 @@ function sprites(list) {
   }
   return oam;
 }
+const convert = (pictures, lines, color) => new Promise((ok, bad) => { const id = Math.random(); encodes.set(id, [ok, bad]); encoder.postMessage({ id, pictures, chr, rgb, text: lines, textColor: color === undefined ? undefined : fit(color, 0, 63) }); });
+const rows = (list) => (list || []).map((t) => ({ x: fit(t.x, 0, 31), y: fit(t.y, 0, 29), tiles: font(String(t.text)).slice(0, 32 - fit(t.x, 0, 31)) }));
+const CAPTION = 26; // the row for captions
+/** Turns a show from an agent into tile maps with times. */
+async function plan(a) {
+  const named = Object.entries(a.pictures || {}).map(([name, p]) => ({ name, ...(typeof p === "string" ? { svg: p } : p) })), list = a.timeline;
+  if (!named.length || named.length > 96) throw new Error("Give 1 to 96 pictures.");
+  if (!Array.isArray(list) || !list.length || list.length > 1000) throw new Error("The timeline needs 1 to 1,000 entries.");
+  const beat = 60 / fit(a.bpm * 1000, 30000, 400000, 120000) * 1000, zero = +a.first_beat || 0;
+  const steps = list.map((e, i) => {
+    const at = e.beat !== undefined ? zero + e.beat * beat : e.at ?? (i ? NaN : 0);
+    if (!Number.isFinite(+at)) throw new Error(`Timeline entry ${i + 1} needs "at" (seconds) or "beat".`);
+    return { ...e, at: Math.max(0, +at) };
+  }).sort((p, q) => p.at - q.at);
+  steps[0].at = 0;
+  const heard = a.audio ? await load(a.audio) : null, m = heard && await measure(heard);
+  const seconds = Math.min(300, +a.seconds || (m ? m.seconds : steps.at(-1).at + 4));
+  const captions = steps.some((s) => s.caption), groups = new Map();
+  for (const p of named) { // pictures of one scene share their colours, so little has to be sent between them
+    const key = JSON.stringify([p.scene ?? p.name, p.text, p.text_color]);
+    groups.set(key, [...groups.get(key) || [], p]);
+  }
+  const drawn = {};
+  for (const group of groups.values()) {
+    const pictures = [];
+    for (const p of group) try { pictures.push(await paint(String(p.svg))); } catch (x) { throw new Error(`Picture "${p.name}": ${x.message}`); }
+    const r = await convert(pictures, [...rows(group[0].text), ...(captions ? [{ x: 0, y: CAPTION, tiles: Array(32).fill(0x24) }] : [])], group[0].text_color);
+    group.forEach((p, i) => { drawn[p.name] = { page: r.pages[i], pal: r.pal, with: new Map() }; });
+  }
+  const look = (name, caption) => {
+    const d = drawn[name];
+    if (!d) throw new Error(`The timeline shows "${name}", but there is no picture with that name.`);
+    if (!caption) return d;
+    if (!d.with.has(caption)) { const page = d.page.slice(), t = font(caption).slice(0, 32); page.set(t, CAPTION * 32 + (32 - t.length >> 1)); d.with.set(caption, { page, pal: d.pal }); }
+    return d.with.get(caption);
+  };
+  const cues = [];
+  let names = [], by = "";
+  steps.forEach((s, i) => {
+    if (s.show !== undefined) { names = [s.show].flat().map(String); by = s.by || (names.length > 1 ? "beat" : ""); }
+    if (!names.length) throw new Error("The first timeline entry needs a picture in show.");
+    const caption = String(s.caption || "").trim(), end = Math.min(seconds, steps[i + 1]?.at ?? seconds);
+    const pick = (t) => names[by === "voice" && m ? mouth(m, t, names.length) : names.length > 1 ? ((Math.floor((t - zero) / beat * (+s.per_beat || 1) + 1e-6) % names.length) + names.length) % names.length : 0];
+    let was = pick(s.at);
+    cues.push({ frame: Math.round(s.at * FPS), ...look(was, caption), cut: true, shake: !!s.shake, at: s.at });
+    if (names.length > 1) for (let f = Math.round(s.at * FPS) + 1; f < end * FPS; f++) {
+      const n = pick(f / FPS);
+      if (n !== was && (by !== "voice" || f - cues.at(-1).frame >= 4)) { cues.push({ frame: f, ...look(n, caption) }); was = n; }
+    }
+  });
+  const ready = heard ? await master(heard) : { sound: new Float32Array(1), rate: 24000 };
+  return { cues: cues.map(({ frame, page, pal, cut, shake, at }) => ({ frame, page, pal, cut, shake, at })), ...ready, frames: Math.round(seconds * FPS) };
+}
+/** Every picture of a show on one sheet, with the time when it first appears. */
+function storyboard(film) {
+  const seen = new Set(), cuts = film.cues.filter((c) => !seen.has(c.page) && seen.add(c.page)), n = Math.min(48, cuts.length), some = Array.from({ length: n }, (_, i) => cuts[Math.floor(i * cuts.length / n)]);
+  const c = document.createElement("canvas"), wide = Math.min(4, n), g = c.getContext("2d"), one = document.createElement("canvas"); one.width = 256; one.height = 240;
+  c.width = wide * 264; c.height = Math.ceil(n / wide) * 262; g.fillStyle = "#223"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.font = "13px monospace";
+  some.forEach((s, i) => { const x = i % wide * 264 + 4, y = Math.floor(i / wide) * 262; one.getContext("2d").putImageData(new ImageData(render(s.page, s.pal, chr, rgb), 256, 240), 0, 0); g.drawImage(one, x, y + 18); g.fillText(`${(s.frame / FPS).toFixed(2)} s`, x, y + 13); });
+  return picture(c);
+}
+let film = null; // the last show, to record it
 const TOOLS = {
+  async hear(a) { return text(describe(await measure(await load(a.audio)))); },
+  async play_show(a) {
+    const f = await plan(a), r = rehearse(f);
+    if (!a.preview) { film = f; post({ type: "film", film: f }); await wait({ settle: true, limit: 900 }); }
+    const notes = [`${(f.frames / FPS).toFixed(1)} seconds, ${r.cuts} cuts.`, r.late > 2 ? `Some cuts arrive up to ${r.late} frames late: leave more time between them, or make the pictures more alike.` : "Every cut is on time.", r.skipped + r.missed ? `${r.skipped + r.missed} small changes were left out to keep up.` : ""];
+    return { content: [{ type: "text", text: `${a.preview ? "Not played yet. " : "Playing on the NES now, with sound. "}${notes.filter(Boolean).join(" ")} The sheet shows the pictures, up to 48, exactly as the NES draws them.` }, storyboard(f)] };
+  },
   async draw(a) {
     const list = [a.svg].flat();
     if (!list.length || list.length > 24) throw new Error("Give 1 to 24 SVGs.");
-    const lines = (a.text || []).map((t) => ({ x: fit(t.x, 0, 31), y: fit(t.y, 0, 29), tiles: font(String(t.text)).slice(0, 32 - fit(t.x, 0, 31)) }));
+    const lines = rows(a.text);
     const oam = sprites(a.sprites || []), pictures = [];
     for (const s of list) pictures.push(await paint(String(s)));
-    const id = Math.random();
-    const r = await new Promise((ok, bad) => { encodes.set(id, [ok, bad]); encoder.postMessage({ id, pictures, chr, rgb, text: lines, textColor: a.text_color === undefined ? undefined : fit(a.text_color, 0, 63) }); });
+    const r = await convert(pictures, lines, a.text_color);
     post({ type: "show", scene: { pages: r.pages, pal: palette(r.pal), oam, hold: HOLD(Math.max(0.2, Math.min(30, +a.fps || 5))) } });
     await wait({ settle: true });
     return shot(list.length > 1 ? `The ${list.length}-frame animation is playing. This is one frame of it.` : "This is on the NES now.");
@@ -251,7 +321,7 @@ async function handle({ id, name, args }) {
       if (!now.live || !playing) result = { ...ready, isError: true };
       else {
         result = await use(name, args);
-        if (name === "draw" || name === "run_6502") { shown = ""; pick(); }
+        if (["draw", "run_6502", "play_show"].includes(name) && !args.preview) { shown = ""; pick(); if (name !== "play_show") film = null; }
       }
     }
   } catch (x) { result = text(x.message, true); }
@@ -259,7 +329,7 @@ async function handle({ id, name, args }) {
   if (!--jobs) document.body.classList.remove("working");
   await fetch("/result", { method: "POST", headers: { "x-ace": "1" }, body: JSON.stringify({ id, result }) }).catch(() => {});
 }
-const DOES = { draw: (a) => [a.svg].flat().length > 1 ? `Drawing ${a.svg.length} animation frames` : "Drawing a picture", run_6502: () => "Sending in its own 6502 program", play_music: () => "Playing music", press_buttons: (a) => `Pressing ${[a.buttons].flat().join(" + ")}`, screenshot: () => "Looking at the screen", show_tiles: () => "Looking through the cartridge's tiles", read_memory: () => "Reading memory", wait_for_prompt: () => "Listening for prompts from this page", status: () => "Checking in" };
+const DOES = { hear: () => "Listening to a recording", play_show: (a) => a.preview ? "Preparing a show" : "Playing a show with sound", draw: (a) => [a.svg].flat().length > 1 ? `Drawing ${a.svg.length} animation frames` : "Drawing a picture", run_6502: () => "Sending in its own 6502 program", play_music: () => "Playing music", press_buttons: (a) => `Pressing ${[a.buttons].flat().join(" + ")}`, screenshot: () => "Looking at the screen", show_tiles: () => "Looking through the cartridge's tiles", read_memory: () => "Reading memory", wait_for_prompt: () => "Listening for prompts from this page", status: () => "Checking in" };
 function note(name, args) {
   const li = document.createElement("li");
   li.textContent = DOES[name]?.(args) || name;
@@ -324,13 +394,12 @@ const pick = (x) => { for (const b of $("examples").children) b.classList.toggle
 async function example(x) {
   chosen = x;
   pick(x);
-  if (!rom) { say("Drop your Super Mario Bros. ROM on the screen and this example starts."); return $("rom").focus(); }
   if (!playing) setPlaying(true);
   try {
     if (!now.live) await status({ skip: true, wait_seconds: 50 });
     if (chosen !== x || !now.live) return;
     chosen = null;
-    shown = x.name;
+    shown = x.name; film = null;
     for (const [name, args] of x.steps) { const r = await use(name, args); if (r.isError) throw new Error(r.content[0].text); }
   } catch (err) { say(err.message, true); }
 }
@@ -350,12 +419,14 @@ $("share").onclick = () => {
   if (!open) return;
   const what = asked.length > 80 ? asked.slice(0, 79) + "…" : asked;
   $("post").value = `${shown ? `"${shown}" is running` : what ? `I asked my AI agent for "${what}" and it appeared` : ONLINE ? "I'm running new code" : "My AI agent is running its own code"} live inside Super Mario Bros., through the World 1-2 glitch.\n\nBy @LazyChillZone. Try it: ${SITE}`;
+  $("clip").textContent = film ? "Save the whole show" : "Save 10-second video";
   if (!FILM) { $("clip").disabled = true; saved("This browser cannot save a video that X accepts. Save a picture, or use a current Chrome or Edge for video. Nothing is posted until you press Post on X."); }
   $("post").focus(); $("post").setSelectionRange(0, 0); $("post").scrollTop = 0;
 };
 $("tox").onclick = () => { $("tox").href = `https://x.com/intent/post?text=${encodeURIComponent($("post").value)}`; };
 $("still").onclick = () => copy(document.createElement("canvas")).canvas.toBlob((b) => { save(b, "smb1-live-ace.png"); saved("Picture saved to your downloads. Open X and add it to your post."); });
 $("clip").onclick = async () => {
+  const show = film;
   $("clip").disabled = true;
   if (!playing) setPlaying(true);
   let stream;
@@ -363,16 +434,18 @@ $("clip").onclick = async () => {
     await audio.resume();
     tape = copy(document.createElement("canvas"));
     stream = tape.canvas.captureStream(30);
-    const film = new MediaRecorder(new MediaStream([...stream.getTracks(), ...audio.tape.stream.getTracks()]), { mimeType: FILM, videoBitsPerSecond: 5e6, audioBitsPerSecond: 128000 });
+    const recorder = new MediaRecorder(new MediaStream([...stream.getTracks(), ...audio.tape.stream.getTracks()]), { mimeType: FILM, videoBitsPerSecond: 5e6, audioBitsPerSecond: 128000 });
     const parts = [];
-    film.ondataavailable = (ev) => parts.push(ev.data);
-    const over = new Promise((ok, bad) => { film.onstop = ok; film.onerror = (ev) => bad(ev.error || new Error("The recorder stopped.")); });
-    film.start();
-    for (let s = 10; s && film.state === "recording"; s--) { saved(`Recording, ${s} seconds left…`); await Promise.race([new Promise((ok) => setTimeout(ok, 1000)), over]); }
-    if (film.state === "recording") film.stop();
+    recorder.ondataavailable = (ev) => parts.push(ev.data);
+    const over = new Promise((ok, bad) => { recorder.onstop = ok; recorder.onerror = (ev) => bad(ev.error || new Error("The recorder stopped.")); });
+    const seconds = show ? Math.ceil(show.frames / FPS) + 1 : 10;
+    if (show) { post({ type: "film", film: show }); await wait({ settle: true, limit: 900 }); }
+    recorder.start();
+    for (let s = seconds; s && recorder.state === "recording"; s--) { saved(`Recording, ${s} seconds left…`); await Promise.race([new Promise((ok) => setTimeout(ok, 1000)), over]); }
+    if (recorder.state === "recording") recorder.stop();
     await over;
     save(new Blob(parts, { type: "video/mp4" }), "smb1-live-ace.mp4");
-    saved("Video saved to your downloads. Open X and add it to your post.");
+    saved(`Video saved to your downloads. Open X and add it to your post.${seconds > 140 ? " It is longer than 2:20, the limit for free X accounts." : ""}`);
   } catch (x) { saved(`The video could not be recorded: ${x.message}`); }
   finally { tape = null; stream?.getTracks().forEach((t) => t.stop()); $("clip").disabled = false; }
 };

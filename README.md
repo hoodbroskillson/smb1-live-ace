@@ -6,7 +6,7 @@
 
 ### [Try it in your browser](https://hoodbroskillson.github.io/smb1-live-ace/)
 
-A glitch in World 1-2 makes the unmodified game run controller input as code. Your agent uses it to draw, animate, play music and write small games while you watch. Speedrunners call this arbitrary code execution, or ACE.
+A glitch in World 1-2 makes the unmodified game run controller input as code. Your agent uses it to play whole music videos with real recorded sound, and to write small games, while you watch. Speedrunners call this arbitrary code execution, or ACE.
 
 By [hoodbroskillson](https://github.com/hoodbroskillson) and Claude. Follow [@LazyChillZone on X](https://x.com/LazyChillZone) for more like this.
 
@@ -14,7 +14,7 @@ Like game history? Listen to [Indoor Moon: Video Game Documentaries](https://ope
 
 ## Try it
 
-The [website](https://hoodbroskillson.github.io/smb1-live-ace/) runs the glitch and three examples. There is nothing to install. You need your own Super Mario Bros. (World) `.nes` file. None is included. It stays in your browser.
+The [website](https://hoodbroskillson.github.io/smb1-live-ace/) runs the glitch and three examples. There is nothing to install. You need your own, legally obtained copy of Super Mario Bros. (World). None is included. It stays in your browser.
 
 ## Use your own AI agent
 
@@ -45,21 +45,22 @@ npm 12 and later only install from GitHub when told to, which is what `--allow-g
 
 - **Skip to the glitch** saves you the 58-second run. Later visits start right after the glitch.
 - **What should appear?** sends a request to your agent. First tell it "listen for prompts from the page".
-- **Share on X** saves a 10-second video or a picture and opens a post for you to edit. You attach the file and press Post yourself.
+- **Share on X** saves a video or a picture and opens a post for you to edit. You attach the file and press Post yourself.
 - **Forget my ROM** deletes everything the page has kept in your browser.
 
 ## Would this work on a real NES?
 
 It should, but we have only run it on RatNES, an emulator. The game receives nothing but controller input, which is all a real console would need. Two things make it hard:
 
-- Hands can't do it. A device in the controller port would have to answer every read in time, more than a hundred bytes per frame once the glitch has happened.
+- Hands can't do it. A device in the controller port would have to answer every read in time, up to 424 bytes per frame.
 - Real consoles wake up in slightly different states, so the run could need several tries or some adjusting.
 
 ## How it works
 
 1. The page plays a recorded run from power-on to World 1-2, where a memory glitch makes the game run controller input as code.
 2. That input loads a 250-byte program, which stays in NES memory and takes orders from the controller port.
-3. Your agent's pictures, music and code become those orders, about 130 bytes per frame. A full new picture takes around 10 frames.
+3. Your agent's pictures, music and code become those orders, about 130 bytes per frame.
+4. For a show, a 474-byte player takes over. Its loop takes exactly one video frame. It reads 424 bytes from the controller port each time: 226 sound samples (13.6 kHz, 7 bits) and the changes for the next picture.
 
 Pictures are built from the tiles already in the cartridge, so they look blocky. If an agent's program crashes, the emulator goes back to a copy of the console made just after the glitch.
 

@@ -7,10 +7,10 @@
 //   node ace.mjs call TOOL key=value  one tool call from a shell. "call draw @file.json" reads the arguments from a file.
 //   node ace.mjs setup claude         connect Claude Code for good; "setup chatgpt" connects ChatGPT and Codex
 import { createServer } from "node:http";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
@@ -23,21 +23,75 @@ const SELF = (CACHED ? join(HOME, "ace.mjs") : HERE).replaceAll("\\", "/"), RUN 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", wasm: "application/wasm", txt: "text/plain; charset=utf-8", svg: "image/svg+xml", png: "image/png", gif: "image/gif", ttf: "font/ttf" };
 
 const GUIDE = `You are drawing on a real, unmodified Super Mario Bros. running in an emulated NES. A glitch in World 1-2 let a small
-resident program into its RAM. Everything you send arrives through the controller port, about 130 bytes per frame.
+resident program into its RAM. Everything you send arrives through the controller port.
 
-WHAT IT CAN SHOW
+THE GOAL
+Make something people stop scrolling for: a tiny music video, a scene, a joke with a punchline. It should look and sound far better than
+anyone expects from a 1985 cartridge. A static picture with beeps is a first test, never the result. Unless the user asked for a game or a
+quick picture, make a show with play_show: a real recording, big expressive characters, and cuts on the beat.
+
+WHAT THE NES CAN SHOW
 - One 256x240 picture made of 32x30 tiles of 8x8 pixels, taken from the game's own 256 background tiles. No new tiles can be made.
-- One backdrop colour plus four sets of three colours. Every 16x16 area uses one set.
-- 64 sprites of 8x8 pixels, at most 8 on a line. A full new picture takes about 10 frames to send (0.17 s).
-draw converts SVG to this for you. What works: big bold shapes, flat strong colours, few colours close together, dark outlines
-4+ pixels wide, details of 8+ pixels. Shapes on the 8-pixel grid stay clean; in animations, move them 8 pixels at a time.
-Up to 24 frames; big changes between frames limit the speed to about 6 per second. The text option counts in tiles, not pixels. Thin lines, gradients and SVG <text> turn to mush: use the text option for words, on a plain background.
-The outer 8 pixels are hidden on many TVs. The NES hides sprites past the 8th on a line; two-tile-wide characters count twice.
+- One backdrop colour plus four sets of three colours. Every 16x16 area uses one set (three sets when there is text or a caption).
+- play_show and draw convert SVG to this. Every picture of a show may use other colours.
+
+HOW TO DRAW FOR IT
+- One subject, HUGE: a face or bust 160 to 200 pixels high. Eyes 24+ pixels, mouths 32+ pixels wide. Tiny figures read as noise.
+- Three tones per material: shadow, base, light. Skin with a darker cheek and nose side, a cap with a bright shine, a lighter rim on one side.
+  That is what makes it look three-dimensional. Use the SVG as you would for pixel art: filled shapes, no thin lines, no gradients.
+- Use exact NES colours, or they are moved to the nearest one:
+  #626262 #001fb2 #2404c8 #5200b2 #730076 #800024 #730b00 #522800 #244400 #005700 #005c00 #005324 #003c76 #000000 #ababab #0d57ff
+  #4b30ff #8a13ff #bc08d6 #d2126a #c72e00 #9d5400 #687a00 #1a9600 #00a200 #009e35 #007cbd #ffffff #55bfff #948bff #d365ff #ff4fff
+  #ff53c6 #ff735a #fca02a #c6cc00 #5ef800 #2deb46 #00e4a4 #00ccff #bee8ff #d4d4ff #e8c8ff #fbc4ff #fcc4e9 #fcd4c4 #fce4b2 #efeca8
+  #c4f8b8 #b4f8c8 #a2f8e2 #a2f8fc
+  Strong contrast
+  between the subject and a dark or flat background. Never place four colours in one 16x16 area.
+- Put edges on multiples of 8, and changes of colour set on multiples of 16. Build round shapes from steps of 8 pixels: that looks
+  cleaner than SVG circles and spikes, which come out ragged.
+- Give it a place: ground, sky, stars, clouds, a stage, a window. Leave the outer 8 pixels empty of anything important.
+- With captions, keep the picture above y = 200. Rows 26 and 27 belong to the caption. Text in SVG turns to mush: use text or caption.
+  Big titles: build the letters from 8 or 16 pixel blocks.
+- Write a script (Python or Node) that composes the SVGs from parts: head(angle, mouth, eyes), body(pose), background(time). Then 30 pictures
+  cost little more than three, and the character stays the same person in every shot.
+
+HOW TO DIRECT IT
+- Hook in the first second: a face looking at the viewer, a line that makes people ask what is going on. No slow title card.
+- A new shot every 2 to 4 beats, and something moving on every beat: a bob, a blink, a pointing arm, a bouncing meter.
+- Vary the framing: close-up, wide, two characters, extreme close-up, a title slam. Change colours when the music changes.
+- Mouths: draw closed, half open, open and wide open in one scene, and list them with by "voice". They follow the voice by themselves,
+  but loud music moves them too: keep it at about a tenth of the voice while somebody speaks.
+- Captions with the words, at most 32 characters, changing with the line. The font has only A-Z, 0-9, space and - . ! x, so no question marks,
+  commas or apostrophes: write lines that do not need them. Shake on the biggest hits only.
+- Save the best visual idea for the drop. End on an image or a joke, not a fade.
+- Avoid flashing the whole screen more than three times a second. It can cause seizures.
+
+SOUND
+- play_show plays any recording at 13.6 kHz, 7 bits, mono, like a small radio. Voices, drums and full songs come through. Loudness is evened out for you.
+- Use the sound the user gives you. Without one, make a real one: write a script that renders a WAV with several layers (drums with punch,
+  bass, chords, a lead with vibrato, effects), or use the computer's own speech voice for the lines, with pitch and timing changed to fit.
+  Computer voices: change the pitch by an eighth at most, keep the formants, speak a little slower than normal, and give every character its own voice.
+  Leave space around the voice. Very deep bass and very high sounds are lost, so give the bass some overtones.
+- Do not download songs or copy an artist's recording unless the user supplies the file.
+- You cannot listen. Call hear with the file: it returns tempo, first beat, the big changes, and loudness and voice over time. Time everything by it.
 
 WHICH TOOL
-- A picture or a short looping animation: draw. Look at the image it returns and improve it if it does not read well.
-- Something that reacts to the buttons, moves smoothly or runs on its own: run_6502. It keeps the last picture as background.
-- Sound: play_music. Notes look like C4:4; the noise track takes only K (kick), S (snare), H (hat) and R (rest), such as K:2 H:2. It keeps playing across draw and run_6502.
+- play_show: the default. Animation about 6 to 20 pictures per second, depending on how much changes; cuts land on the exact frame.
+- run_6502: games, and anything that reacts to the buttons. It keeps the last picture as background.
+- draw: a quick picture or short loop, about 6 pictures per second. 64 sprites of 8x8 pixels can be added, at most 8 on a line.
+- play_music: chip music under a game. Notes look like C4:4; the noise track takes only K (kick), S (snare), H (hat) and R (rest), such as K:2 H:2.
+
+play_show, as JSON:
+  { "audio": "/path/song.wav", "bpm": 128, "first_beat": 0.21,
+    "pictures": { "shut": { "scene": "face", "svg": "<svg ...>" }, "half": { "scene": "face", "svg": "..." }, "open": { "scene": "face", "svg": "..." },
+                  "title": "<svg ...>", "dance1": { "scene": "dance", "svg": "..." }, "dance2": { "scene": "dance", "svg": "..." } },
+    "timeline": [ { "at": 0, "show": ["shut", "half", "open"], "by": "voice", "caption": "IS THIS THING ON!" },
+                  { "beat": 8, "show": "title", "shake": true }, { "beat": 12, "show": ["dance1", "dance2"], "per_beat": 2, "caption": "" } ] }
+
+BEFORE YOU SAY IT IS DONE
+1. Call play_show with preview true and look at the storyboard, one picture at a time. Would a stranger know in half a second what each shot shows?
+2. Redraw the three weakest shots. Muddy faces, stray specks and wrong colours mean too much detail or too many colours in one area.
+3. Check the reported timing, play it, take two or three screenshots during the show, and fix what is off. Do at least two such rounds.
+4. Tell the user it is playing, and that Share on X, then "Save the whole show", saves it as a video.
 
 run_6502
 - Your code is assembled to $0300 and may use $0300-$06FF (1,024 bytes) and zero page $00-$EF, which starts at 0.
@@ -99,6 +153,14 @@ const TOOLS = [
   }, required: ["svg"] } },
   { name: "run_6502", description: "Assemble 6502 code, send it into the NES through the controller port and run it live. For games and anything that moves or reacts to buttons. See guide for the rules. Keeps the current picture as background.", inputSchema: { type: "object", properties: { source: str("Assembly source with a tick: label, called every frame, and an optional init: label") }, required: ["source"] } },
   { name: "play_music", description: "Play music on the NES sound chip. Notes are NOTE+OCTAVE:LENGTH in sixteenths, such as 'C4:4 F#4:2 R:2'. R is a rest. Call with no tracks to stop.", inputSchema: { type: "object", properties: { bpm: int("Beats (4 sixteenths) per minute, default 120", 30, 400), pulse1: str("Lead"), pulse2: str("Harmony"), triangle: str("Bass"), noise: str("Drums: K:4 kick, S:4 snare, H:2 hat"), sustain: { type: "boolean", description: "Hold the pulse notes instead of letting them fade" }, loop: { type: "boolean", description: "Default true" } } } },
+  { name: "hear", description: "Measure a sound file, since you cannot listen to it: length, tempo, first beat, where the music changes, and loudness and voice over time. Use the result to time a show.", inputSchema: { type: "object", properties: { audio: str("Path of a WAV, MP3, OGG, FLAC or M4A file on this computer") }, required: ["audio"] } },
+  { name: "play_show", description: "The best-looking and best-sounding option: a real recording (song, voice, effects) together with animated pictures, cut to the beat, with lip sync and captions. Returns a storyboard of what the NES draws. Read the guide first.", inputSchema: { type: "object", properties: {
+    audio: str("Path of a sound file on this computer. It is played through the NES's own sound output."),
+    pictures: { type: "object", description: "Up to 96 pictures by name. Each is an SVG string, or { svg, scene, text, text_color }. Pictures with the same scene name share colours, which makes switching between them fast.", additionalProperties: true },
+    timeline: { type: "array", maxItems: 1000, description: "What to show from when on, in order", items: { type: "object", properties: { at: { type: "number", description: "Seconds" }, beat: { type: "number", description: "Or the beat number, counted from first_beat" }, show: { description: "A picture name, or a list of names to switch between. Left out: keep the last." }, by: { type: "string", enum: ["beat", "voice"], description: "How a list switches: with the beat, or with the voice (list the mouth from closed to wide open)" }, per_beat: { type: "number", description: "Switches per beat, default 1" }, caption: str("Up to 32 characters, in the game's font on row 26"), shake: { type: "boolean", description: "A short jolt, for hits" } } } },
+    bpm: { type: "number" }, first_beat: { type: "number", description: "Seconds" }, seconds: { type: "number", description: "Length. Default: the length of the sound", maximum: 300 },
+    preview: { type: "boolean", description: "Only return the storyboard, without playing" },
+  }, required: ["pictures", "timeline"] } },
   { name: "press_buttons", description: "Hold buttons on the NES pad for a while and return the screen. Use it to test your program.", inputSchema: { type: "object", properties: { buttons: { type: "array", items: { type: "string", enum: ["A", "B", "Select", "Start", "Up", "Down", "Left", "Right"] } }, frames: int("60 is one second", 1, 600) }, required: ["buttons", "frames"] } },
   { name: "screenshot", description: "See what the NES shows now.", inputSchema: { type: "object", properties: {} } },
   { name: "show_tiles", description: "See the game's tiles with their numbers: sprites on the left, background on the right.", inputSchema: { type: "object", properties: {} } },
@@ -115,6 +177,7 @@ const words = (text, isError = false) => ({ content: [{ type: "text", text }], .
 /** Tells the page who is connected, or who was here last. */
 const tell = () => { if (agent) last = { name: agent }; if (last) last.at = heard; say("agent", { name: agent, last }); };
 
+const SOUNDS = /\.(wav|mp3|ogg|opus|flac|m4a|aac|mp4|webm)$/i, media = new Map();
 /** Runs a tool in the page and waits for its answer. */
 async function ask(name, args, who) {
   if (who) agent = who;
@@ -122,9 +185,14 @@ async function ask(name, args, who) {
   for (let i = 0; !page && i < 32; i++) await new Promise((r) => setTimeout(r, 250)); // the browser may still be opening it
   if (!page) return words(`The page is not open. Ask the user to open ${URL_} and drop their own Super Mario Bros. (World) .nes file on it.`, true);
   tell();
+  if (args.audio) { // the page fetches the file from here, under a name nobody can guess
+    const file = String(args.audio), key = randomUUID();
+    if (!SOUNDS.test(file) || !existsSync(file)) return words(`There is no sound file at ${file}.`, true);
+    media.set(key, file); args = { ...args, audio: `/media/${key}` };
+  }
   const id = randomUUID();
   return new Promise((done) => {
-    const timer = setTimeout(() => { pending.delete(id); done(words("The page did not answer within 90 seconds. Is it still open?", true)); }, 90000);
+    const timer = setTimeout(() => { pending.delete(id); done(words("The page did not answer within 3 minutes. Is it still open?", true)); }, 180000);
     pending.set(id, (r) => { clearTimeout(timer); pending.delete(id); done(r); });
     say("call", { id, name, args });
   });
@@ -146,6 +214,11 @@ const server = createServer(async (req, res) => {
       tell();
       const beat = setInterval(() => res.write(": \n\n"), 15000);
       return req.on("close", () => { clearInterval(beat); if (page === res) page = null; });
+    }
+    if (path.startsWith("/media/") && req.method === "GET") {
+      const file = media.get(path.slice(7));
+      if (!file || site && site !== "same-origin") return send(404, "{}");
+      return send(200, await readFile(file), "application/octet-stream");
     }
     if (req.method === "POST") {
       if (req.headers["x-ace"] !== "1") return send(403, "{}"); // other sites cannot set this header
@@ -187,6 +260,7 @@ async function call(name, args, who) {
   if (name === "guide") return words(GUIDE);
   const missing = (tool.inputSchema.required || []).filter((k) => args[k] === undefined);
   if (missing.length) return words(`Missing: ${missing.join(", ")}.`, true);
+  if (args.audio) args = { ...args, audio: resolve(String(args.audio)) };
   try { return await listen() ? await ask(name, args, who) : await post("/call", { name, args, agent: who }); }
   catch (x) { return words(x.message, true); }
 }
@@ -242,6 +316,7 @@ if (mode === "call") {
       else Object.assign(args, JSON.parse(a[0] === "@" ? readFileSync(a.slice(1), "utf8").replace(/^\uFEFF/, "") : a));
     }
   } catch (x) { console.error(`Could not read the arguments: ${x.message}`); process.exit(1); }
+  if (args.audio) args.audio = resolve(String(args.audio));
   const who = Object.keys(process.env).some((k) => k.startsWith("CODEX_")) ? "ChatGPT" : process.env.CLAUDECODE ? "Claude" : "Your agent";
   const r = name === "guide" ? words(GUIDE) : await post("/call", { name, args, agent: who, once: true }).catch(() => words("The page is not running. Start it with: node ace.mjs open", true));
   for (const c of r.content) {

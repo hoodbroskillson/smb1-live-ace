@@ -18,27 +18,33 @@ There is nothing to build and no package to install.
 
 Run `node ace.mjs call status` first. The page remembers a ROM from an earlier visit, so it may say "Ready" or that the run is on its way, and you can skip the next paragraph.
 
-If it says that the ROM is missing, ask the user to drop their own Super Mario Bros. (World) `.nes` file on the page. Only they can do this. Never look for a ROM online, link to one, or search their disk for one. The page rejects other versions and zip files, and says so.
+If it says that the ROM is missing, ask the user to drop their own, legally obtained copy of Super Mario Bros. (World) on the page. Only they can do this. Never look for a ROM online, link to one, or search their disk for one. The page rejects other versions and zip files, and says so.
 
 Next, run `node ace.mjs call status wait_seconds=50 skip=true`. It waits for the glitch, which takes about 15 seconds the first time. Repeat it until it says "Ready". Leave out `skip=true` if the user wants to watch the run, which takes about a minute.
 
 ## 3. Make things appear
 
 1. Run `node ace.mjs call guide` once and read it. It explains what the NES can show and how to program it.
-2. Ask the user what they want to see. Offer an idea or two if they are unsure.
-3. Write the arguments to a JSON file and send it: `node ace.mjs call draw @picture.json`. For example:
+2. Ask the user what they want to see, and whether they have a song or recording to use. Offer an idea or two if they are unsure.
+3. **Aim for stunning.** The result should be something people share: a real recording playing through the NES, huge expressive characters, cuts on the beat, lip sync, captions, and a joke or a drop. That is `play_show`, and it is the default for anything that is not a game. Beeps and a small static figure are not good enough. The guide explains how to draw, direct and check it.
+4. Get something on screen within a minute or two with `draw`, because the user is watching the page. Tell them that the real one is coming. Then build the show with a script that composes the SVGs, and send it: `node ace.mjs call play_show @show.json`.
+5. Look at the storyboard that comes back, redraw the weakest shots, and play it again. Do at least two rounds before you call it done.
+
+   A quick picture is `node ace.mjs call draw @picture.json`:
 
    ```json
    { "svg": ["<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 240'>...</svg>"], "text": [{ "x": 10, "y": 3, "text": "HELLO" }] }
    ```
    The SVG is measured in pixels, but `x` and `y` of `text` are tile columns (0-31) and rows (0-29). For clean edges, line shapes up with the 8-pixel tile grid and move them 8 pixels at a time.
-4. The command prints the path of a picture of the NES screen, one frame if it is an animation. Every call overwrites the same file. Look at it. Get a simple first version on screen within a minute or two, because the user is watching the page. Then fix what does not read well, in one or two more rounds.
-5. Tell the user it is on the page, and ask what they want next.
+6. Each command prints the path of a picture of the NES screen, or of the storyboard. Every call overwrites the same file.
+7. Tell the user it is on the page, that "Share on X" saves a video of it, and ask what they want next.
 
 Put your JSON files in a temporary folder, not in the project. If you have the `mario` MCP tools, use those instead of the commands: they are the same.
 
 | Tool | Arguments |
 | --- | --- |
+| `play_show` | `audio` (path), `pictures` (SVGs by name), `timeline`, `bpm`, `first_beat`, `preview`. Sound and animation together |
+| `hear` | `audio`. Tempo, loudness and voice of a recording, as numbers |
 | `draw` | `svg` (list; 2 to 24 make an animation), `fps` (up to about 6 for big changes), `text`, `sprites` |
 | `run_6502` | `source`: 6502 assembly with a `tick:` label, for games and smooth motion |
 | `play_music` | `bpm`, `pulse1`, `pulse2`, `triangle`, `noise`, such as `C4:4 E4:4 R:2`; `noise` takes `K` `S` `H` `R`, such as `K:2 H:2`. No arguments stops the music |

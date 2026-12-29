@@ -9,7 +9,7 @@ const get = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(
 const put = (b) => { const p = e.alloc(b.length); new Uint8Array(e.memory.buffer, p, b.length).set(b); return p; };
 let scratch;
 const push = (b) => { new Uint8Array(e.memory.buffer, scratch, b.length).set(b); e.push(scratch, b.length); sent += b.length; };
-const state = () => ({ frame: e ? e.frames() : 0, live: ready, hung, sent, pc: e ? e.pc() : 0 });
+const state = () => ({ frame: e ? e.frames() : 0, live: ready, hung, sent, pc: e ? e.pc() : 0, film: feed.film?.n || 0 });
 
 async function load() {
   route ||= await get("route.rnm");
@@ -48,12 +48,13 @@ function recover() {
   return true;
 }
 function step() {
-  if (e.live() && !e.waiting() && !hung) {
+  while (e.live() && e.waiting() <= feed.ahead && !hung) {
     if (!ready) {
       ready = true; e.keep();
       if (!moment) { moment = { key, scratch, sent, memory: new Uint8Array(e.memory.buffer).slice() }; remember("moment", moment); }
     }
     last = feed.packet(); push(last);
+    if (!feed.ahead) break;
   }
   e.frame();
   // The NES asks for orders every frame. Silence for a second means that its program crashed.
@@ -112,6 +113,7 @@ onmessage = ({ data: d }) => {
     if (d.type === "show") feed.show(d.scene);
     if (d.type === "run") feed.run(d.program);
     if (d.type === "music") feed.play(d.music);
+    if (d.type === "film") feed.screen(d.film);
     if (d.type === "wait") waits.push({ frames: 1, extra: 3, limit: 1200, done: 0, ...d });
   }).catch((x) => postMessage({ type: "error", text: x.message }));
 };

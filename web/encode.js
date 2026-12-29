@@ -108,6 +108,17 @@ export function encode(pictures, chr, rgb, text = [], textColor) {
   return { pages, pal: Uint8Array.from(kinds.flat()) };
 }
 
+/** What the NES will show for a tile map, as RGBA. */
+export function render(page, pal, chr, rgb) {
+  const d = new Uint8ClampedArray(245760);
+  for (let y = 0; y < 240; y++) for (let x = 0; x < 256; x++) {
+    const t = page[(y >> 3) * 32 + (x >> 3)], at = 4096 + t * 16 + (y & 7), bit = 7 - (x & 7), v = chr[at] >> bit & 1 | (chr[at + 8] >> bit & 1) << 1;
+    const k = page[960 + (y >> 5) * 8 + (x >> 5)] >> ((x >> 4 & 1) * 2 + (y >> 4 & 1) * 4) & 3, c = pal[v ? k * 4 + v : 0] * 3, o = (y * 256 + x) * 4;
+    d[o] = rgb[c]; d[o + 1] = rgb[c + 1]; d[o + 2] = rgb[c + 2]; d[o + 3] = 255;
+  }
+  return d;
+}
+
 /** A 16x16-grid sheet of both tile tables as RGBA, for show_tiles. */
 export function sheet(chr) {
   const w = 256, h = 128, d = new Uint8ClampedArray(w * h * 4), ink = [[0, 0, 0], [255, 90, 70], [255, 255, 255], [90, 170, 255]];

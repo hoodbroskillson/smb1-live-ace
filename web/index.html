@@ -36,14 +36,11 @@ dd{margin:0;color:var(--gold)}
 .box{padding:20px 20px 4px}.box+.box{margin-top:28px}
 h1{font-size:32px;line-height:40px}h2,h3{font-size:16px;color:var(--gold)}
 .tv{position:relative;aspect-ratio:256/240;overflow:clip;overflow-clip-margin:4px}
-canvas,.drop img{display:block;width:100%;height:100%;image-rendering:pixelated}
-.drop{position:absolute;inset:0;cursor:pointer;text-transform:none}.loaded .drop{display:none}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.drop{position:absolute;inset:0;cursor:pointer;background:#000;display:grid;place-content:center;gap:20px;text-align:center;padding:16px}.loaded .drop{display:none}
 .drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.insert{position:absolute;inset:auto 0 0;padding:16px 20px;background:#000;border-top:4px solid var(--ink)}
-.insert b{display:block;font-size:24px;line-height:32px;color:var(--gold)}.insert span{font-weight:400;color:var(--soft)}
-.demo{position:absolute;top:12px;right:12px;padding:4px 8px;background:var(--red);animation:blink 1.6s steps(1) infinite}
-@keyframes blink{70%{opacity:0}}
-.drop:hover .insert,.drop:focus-within .insert,.over .insert{background:var(--red)}:is(.drop:hover,.drop:focus-within,.over) .insert :is(b,span){color:var(--ink)}
+.drop b{font-size:24px;line-height:40px;color:var(--gold);text-transform:uppercase}.drop i{font-style:normal;color:var(--ink)}.drop span{color:var(--soft);font-weight:400;text-transform:none}
+.drop:hover,.drop:focus-within,.over .drop{background:var(--red)}:is(.drop:hover,.drop:focus-within,.over .drop) :is(b,span){color:var(--ink)}
 .track{height:8px;margin:20px 4px 12px;background:#000}#done{height:100%;width:0;background:var(--gold)}
 #status{margin:0 4px 16px;font-size:16px}#status.bad{color:var(--gold)}
 button,.button{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:700;min-height:44px;margin:4px;padding:8px 14px;border:0;border-radius:0;color:#fff;background:var(--red);box-shadow:0 -4px var(--red),0 4px var(--red),-4px 0 var(--red),4px 0 var(--red);cursor:pointer;text-decoration:none}
@@ -51,7 +48,7 @@ button,.button{display:inline-flex;align-items:center;justify-content:center;fon
 button:disabled{background:var(--grey);box-shadow:0 -4px var(--grey),0 4px var(--grey),-4px 0 var(--grey),4px 0 var(--grey);cursor:default}
 :is(button,.button,summary,a):focus-visible{outline:4px solid var(--gold);outline-offset:6px}
 :is(input#prompt,textarea):focus-visible{outline:0;box-shadow:0 -4px var(--gold),0 4px var(--gold),-4px 0 var(--gold),4px 0 var(--gold)}
-.bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:24px}body:not(.loaded) .controls,#skip:disabled{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:24px}body:not(.loaded) :is(.controls,.tries),#skip:disabled{display:none}
 .controls button:not(#skip,:hover){background:#000;box-shadow:0 -4px #fff,0 4px #fff,-4px 0 #fff,4px 0 #fff}
 /* The examples are a title-screen menu with a cursor. */
 #examples{margin:0 -8px 12px}
@@ -80,14 +77,13 @@ footer{padding:0 28px 96px;text-align:center;background:var(--ground) 50% 100%/4
 --ground:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%239d5400' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23522800' d='M2 8h3v1H2zM10 7h2v1h-2zM6 12h3v1H6zM13 11h2v1h-2zM1 14h2v1H1zM11 14h2v1h-2z'/%3E%3Cpath fill='%2300a200' d='M0 0h16v4h-1v1h-2V4h-2v2H9V4H7v1H5V4H4v2H2V4H0z'/%3E%3Cpath fill='%232deb46' d='M0 0h16v1H0zM3 2h1v1H3zM10 2h1v1h-1z'/%3E%3C/svg%3E")}
 footer p{max-width:900px;margin:0 auto 12px}footer svg{width:32px;height:32px;vertical-align:-10px;margin-right:12px}
 @media(max-width:1100px){h1{font-size:24px;line-height:32px}main{gap:24px;padding:20px 20px 40px}}
-@media(max-width:760px){main{grid-template:"title" "game" "panel"/minmax(0,1fr);padding:20px 16px 32px}.hud{display:none}.tv{max-width:calc(78vh*256/240);margin:4px auto}.title{padding:0;background:none;box-shadow:none;margin:0 0 -8px}.title p{margin:0}.loaded .title p,body:not(.loaded) canvas{display:none}body:not(.loaded) .tv{aspect-ratio:auto}.drop{display:block;position:relative}.insert{display:block;position:static}.insert{padding:12px 14px}.insert b{font-size:16px;line-height:24px}}
+@media(max-width:760px){main{grid-template:"title" "game" "panel"/minmax(0,1fr);padding:20px 16px 32px}.hud{display:none}.tv{max-width:calc(78vh*256/240);margin:4px auto}.title{padding:0;background:none;box-shadow:none;margin:0 0 -8px}.title p{margin:0}.loaded .title p{display:none}.drop b{font-size:16px;line-height:32px}}
 @media(max-width:760px),(pointer:coarse){.live .pad{display:flex}}
-@media(prefers-reduced-motion:reduce){.demo{animation:none}}
 </style>
 <main>
 <dl class="hud">
   <div><dt>World</dt><dd id="world">1-2</dd></div>
-  <div><dt>Running</dt><dd id="who">Demo</dd></div>
+  <div><dt>Running</dt><dd id="who">Nothing</dd></div>
   <div><dt>CPU at</dt><dd id="pc">$0000</dd></div>
   <div><dt>Bytes sent</dt><dd id="sent">000000</dd></div>
 </dl>
@@ -97,7 +93,7 @@ footer p{max-width:900px;margin:0 auto 12px}footer svg{width:32px;height:32px;ve
 </header>
 <section class="game">
   <div class="tv"><canvas id="screen" width="256" height="240" role="img" aria-label="NES picture"></canvas>
-    <label class="drop"><img src="clip.gif" width="512" height="480" alt="Demo: the game glitches in World 1-2, then shows a trumpet parade, a waving robot and a firefly game"><b class="demo">Demo</b><span class="insert"><b>Drop your Mario ROM here</b><span>Or click to choose your Super Mario Bros. (World) .nes file. It stays in this browser.</span></span><input id="rom" type="file" aria-label="Choose your Super Mario Bros. ROM"></label></div>
+    <label class="drop"><b>Drop your<br><i>(legally obtained)</i><br>NES Mario ROM here</b><span>Or click to choose it.<br>It stays in this browser.</span><input id="rom" type="file" aria-label="Choose your legally obtained NES Mario ROM"></label></div>
   <div class="track"><div id="done"></div></div>
   <p id="status" role="status">Waiting for your ROM.</p>
   <div class="pad"><div class="cross"><button data-pad="16" aria-label="Up">▲</button><button data-pad="64" aria-label="Left">◀</button><button data-pad="128" aria-label="Right">▶</button><button data-pad="32" aria-label="Down">▼</button></div><button data-pad="2">B</button><button data-pad="1">A</button></div>
@@ -108,7 +104,7 @@ footer p{max-width:900px;margin:0 auto 12px}footer svg{width:32px;height:32px;ve
     <div class="bar"><button id="clip">Save 10-second video</button><button id="still">Save picture</button><a id="tox" class="button" target="_blank" rel="noopener" href="https://x.com/intent/post">Open X</a></div>
     <p><small id="saved" role="status">Save a video or picture first, then add it to your post on X. Nothing is posted until you press Post there.</small></p>
   </div>
-  <div class="box"><h2>Try one, no agent needed</h2><div id="examples"></div></div>
+  <div class="box tries"><h2>Try one, no agent needed</h2><div id="examples"></div></div>
   <p class="kept"><button id="forget" class="quiet">Forget my ROM</button></p>
 </section>
 <section class="panel">

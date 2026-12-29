@@ -1,33 +1,52 @@
 // Decides what goes down the controller cable each frame: pictures, sprites, sound, buttons and programs.
 import { VBUF, OAM, USER, USER_END, NAMES, AT } from "./monitor.js";
+import { Film, PLAYER } from "./film.js";
 
 const ROOM = 135;         // stream bytes per frame that the NES can read in time
 const BLANK_TIME = 1580;  // CPU cycles of drawing that fit in vertical blank next to the sprite copy
 const RUN = 33, TILE = 13; // measured from the monitor's code: cycles per run and per byte
 
 export class Feeder {
-  constructor() { this.forget(); this.scene = null; this.music = null; this.program = null; this.pad = 0; }
+  constructor() { this.then = []; this.forget(); this.scene = null; this.music = null; this.program = null; this.pad = 0; }
 
   /** Nothing is known about what the NES shows: send everything again. */
   forget() {
     this.nt = [new Int16Array(1024).fill(-1), new Int16Array(1024).fill(-1)];
     this.pal = new Int16Array(32).fill(-1);
     this.oam = new Int16Array(256).fill(-1);
-    this.shown = 0; this.sentPad = -1; this.fresh = true; this.quiet = true;
+    this.film = null; this.shown = 0; this.sentPad = -1; this.fresh = true; this.quiet = true;
   }
   /** pages: tile maps of 1,024 bytes, shown in turn for `hold` frames each. */
-  show({ pages, pal, oam, hold = 0 }) {
+  show(scene) {
+    if (this.film) return this.after(() => this.show(scene));
+    const { pages, pal, oam, hold = 0 } = scene;
     this.stop();
     this.scene = { pages, pal, oam, hold, at: 0, wait: 0, laps: 0 };
   }
-  stop() { if (this.program?.sent) this.forget(); this.program = null; }
-  run(program) { this.stop(); this.program = { ...program, step: 0, sent: false }; }
-  play(music) { this.music = music && { ...music, t: 0, at: music.tracks.map(() => ({ i: 0, end: 0, off: 0 })) }; this.quiet = true; }
+  stop() { if (this.program?.sent && !this.film) this.forget(); this.program = null; }
+  /** A show with sound. Its player is a program that takes over the whole console until the end. */
+  screen(film) { if (this.film) return this.after(() => this.screen(film)); this.stop(); this.music = null; this.quiet = true; this.scene = null; this.program = { ...PLAYER, film, step: 0, sent: false }; }
+  /** Bytes that should be waiting: a show must never run dry, everything else is sent when the NES asks. */
+  get ahead() { return this.film ? 900 : 0; }
+  /** Lets a running show fade out first. */
+  after(work) { this.film.stop(); this.then.push(work); }
+  run(program) { if (this.film) return this.after(() => this.run(program)); this.stop(); this.program = { ...program, step: 0, sent: false }; }
+  play(music) { if (this.film) return this.after(() => this.play(music)); this.music = music && { ...music, t: 0, at: music.tracks.map(() => ({ i: 0, end: 0, off: 0 })) }; this.quiet = true; }
 
   /** Everything asked for is on screen (an animation has gone round once), or the program is running. */
-  get settled() { return this.program ? this.program.step === 3 : !this.scene || this.scene.laps > 0; }
+  get settled() { return this.film ? !this.then.length && this.film.n > 20 : this.program ? this.program.step === 3 : !this.scene || this.scene.laps > 0; }
 
   packet() {
+    if (this.film) {
+      const f = this.film, bytes = f.packet();
+      if (f.over) { // back to the resident program, which starts from nothing; leave the last picture up
+        const c = f.cues[Math.max(0, f.cur)];
+        this.film = null; this.program = null; this.forget();
+        this.scene = { pages: [c.page], pal: Uint8Array.from([...c.pal, ...c.pal]), oam: new Uint8Array(256).fill(248), hold: 0, at: 0, wait: 0, laps: 0 };
+        for (const work of this.then.splice(0)) work();
+      }
+      return bytes;
+    }
     const out = [], runs = [];
     let time = BLANK_TIME;
     const poke = (a, d) => out.push(d.length, a & 255, a >> 8, ...d);
@@ -45,6 +64,7 @@ export class Feeder {
     if (p && p.step) this.upload(p, poke, out);
     else if (this.scene) this.picture(draw, poke, left, () => time);
     else if (p) p.step = 1;
+    if (p?.film && p.step === 3) { this.film = new Film(p.film, this); return Uint8Array.from(out); } // the player reads what follows
     if (runs.length) poke(VBUF, [...runs, 0]);
     // A running program adds its own tiles behind ours.
     if (runs.length && p?.sent) poke(NAMES.VLEN, [runs.length]);
