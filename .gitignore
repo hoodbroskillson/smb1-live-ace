@@ -1,0 +1,8 @@
+# Nothing from the game goes in here: no ROMs, no save states.
+*.nes
+*.state
+*.exe
+engine/target/
+__pycache__/
+*.bin.tmp
+stream.bin

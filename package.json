@@ -1,0 +1,13 @@
+{
+  "name": "smb1-live-ace",
+  "version": "0.1.0",
+  "description": "Your AI agent, live inside a glitched Super Mario Bros.",
+  "type": "module",
+  "bin": { "smb1-live-ace": "ace.mjs" },
+  "files": ["ace.mjs", "AGENTS.md", "LICENSE", "web"],
+  "engines": { "node": ">=18" },
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://hoodbroskillson.github.io/smb1-live-ace/",
+  "repository": "github:hoodbroskillson/smb1-live-ace"
+}
