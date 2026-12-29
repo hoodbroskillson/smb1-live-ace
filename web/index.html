@@ -27,10 +27,13 @@ h1,h2,h3,b,dt,dd,button,.button,summary,label{font-weight:700;text-transform:upp
 p,h1,h2,h3,pre,dl,ol,form{margin:0 0 16px}
 a{color:var(--gold);text-underline-offset:4px;text-decoration-thickness:2px}a:hover{color:var(--ink)}
 [hidden]{display:none!important}
-main{display:grid;grid-template:"hud hud" "game title" "game panel" 1fr/minmax(0,1.45fr) minmax(0,1fr);gap:28px 36px;max-width:1208px;margin:auto;padding:24px 28px 48px}
-.hud{grid-area:hud}.title{grid-area:title}.game{grid-area:game}.panel{grid-area:panel}
+main{display:grid;grid-template:"links links" "hud hud" "game title" "game panel" 1fr/minmax(0,1.45fr) minmax(0,1fr);gap:28px 36px;max-width:1208px;margin:auto;padding:24px 28px 48px}
+.links{grid-area:links}.hud{grid-area:hud}.title{grid-area:title}.game{grid-area:game}.panel{grid-area:panel}
 .hud{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px 24px;margin:0}
 dd{margin:0;color:var(--gold)}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.links a{display:flex;align-items:center;gap:16px;margin:4px;padding:12px 16px;background:#000;color:var(--soft);text-decoration:none;box-shadow:0 -4px var(--gold),0 4px var(--gold),-4px 0 var(--gold),4px 0 var(--gold)}
+.links i{font-style:normal}.links b{display:block;color:var(--gold)}.links svg{flex:none;width:32px;height:32px}.links a:hover{background:var(--red)}.links a:hover :is(b,i){color:#fff}
 /* A text box: four straight edges, so the corners stay open by one dot. */
 .box,.tv,pre,input#prompt,textarea{background:#000;border:0;margin:4px;box-shadow:0 -4px var(--ink),0 4px var(--ink),-4px 0 var(--ink),4px 0 var(--ink)}
 .box{padding:20px 20px 4px}.box+.box{margin-top:28px}
@@ -75,9 +78,9 @@ summary{list-style:none;cursor:pointer;min-height:44px;padding:8px 0;display:fle
 small{display:block;font-size:16px;color:var(--soft)}
 footer{padding:0 28px 96px;text-align:center;background:var(--ground) 50% 100%/48px 48px repeat-x;
 --ground:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%239d5400' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23522800' d='M2 8h3v1H2zM10 7h2v1h-2zM6 12h3v1H6zM13 11h2v1h-2zM1 14h2v1H1zM11 14h2v1h-2z'/%3E%3Cpath fill='%2300a200' d='M0 0h16v4h-1v1h-2V4h-2v2H9V4H7v1H5V4H4v2H2V4H0z'/%3E%3Cpath fill='%232deb46' d='M0 0h16v1H0zM3 2h1v1H3zM10 2h1v1h-1z'/%3E%3C/svg%3E")}
-footer p{max-width:900px;margin:0 auto 12px}footer svg{width:32px;height:32px;vertical-align:-10px;margin-right:12px}
+footer p{max-width:900px;margin:0 auto 12px}
 @media(max-width:1100px){h1{font-size:24px;line-height:32px}main{gap:24px;padding:20px 20px 40px}}
-@media(max-width:760px){main{grid-template:"title" "game" "panel"/minmax(0,1fr);padding:20px 16px 32px}.hud{display:none}.tv{max-width:calc(78vh*256/240);margin:4px auto}.title{padding:0;background:none;box-shadow:none;margin:0 0 -8px}.title p{margin:0}.loaded .title p{display:none}.drop b{font-size:16px;line-height:32px}}
+@media(max-width:760px){main{grid-template:"links" "title" "game" "panel"/minmax(0,1fr);padding:20px 16px 32px}.hud{display:none}.links{grid-template-columns:1fr;gap:12px}.links a{padding:6px 12px}.loaded main{grid-template-areas:"title" "game" "links" "panel"}body:not(.loaded) .links b~*{display:none}.tv{max-width:calc(78vh*256/240);margin:4px auto}.title{padding:0;background:none;box-shadow:none;margin:0 0 -8px}.title p{margin:0}.loaded .title p{display:none}.drop b{font-size:16px;line-height:32px}}
 @media(max-width:760px),(pointer:coarse){.live .pad{display:flex}}
 </style>
 <main>
@@ -87,6 +90,10 @@ footer p{max-width:900px;margin:0 auto 12px}footer svg{width:32px;height:32px;ve
   <div><dt>CPU at</dt><dd id="pc">$0000</dd></div>
   <div><dt>Bytes sent</dt><dd id="sent">000000</dd></div>
 </dl>
+<nav class="links" aria-label="More from us">
+  <a href="https://x.com/intent/follow?screen_name=LazyChillZone" target="_blank" rel="noopener"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v2h1v1h1v1h1v1H6V7H5V6H3v1H2v1H0V7h1V6h1V5h1V3H2V2H1V1H0z"/></svg><span><b>Follow @LazyChillZone</b><i>More like this, on X</i></span></a>
+  <a href="https://open.spotify.com/show/1yjvWqRyfih9kbIdaqekoe" target="_blank" rel="noopener"><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fce4b2" d="M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z"/><path fill="#fca02a" d="M2 2h2v1H2zM5 4h1v2H5zM2 5h1v1H2z"/></svg><span><b>Like game history?</b><i>Hear the podcast Indoor Moon, on Spotify</i></span></a>
+</nav>
 <header class="title box">
   <h1>Your AI agent, inside Super Mario Bros.</h1>
   <p>A glitch in World 1-2 makes the unmodified game run controller input as code. From there, your agent can draw, play music and write games on the NES.</p>
@@ -149,8 +156,7 @@ Read AGENTS.md in that repo and follow it.</code></pre><button class="copy">Copy
 </section>
 </main>
 <footer>
-  <p>Follow <a href="https://x.com/intent/follow?screen_name=LazyChillZone" target="_blank" rel="noopener">@LazyChillZone on X</a> for more like this. The code is on <a href="https://github.com/hoodbroskillson/smb1-live-ace">GitHub</a>.</p>
-  <p><svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fce4b2" d="M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1z"/><path fill="#fca02a" d="M2 2h2v1H2zM5 4h1v2H5zM2 5h1v1H2z"/></svg>Like game history? Listen to <a href="https://open.spotify.com/show/1yjvWqRyfih9kbIdaqekoe" target="_blank" rel="noopener">Indoor Moon: Video Game Documentaries</a> on Spotify.</p>
+  <p>The code is on <a href="https://github.com/hoodbroskillson/smb1-live-ace">GitHub</a>.</p>
 </footer>
 <script type="module" src="app.js"></script>
 </html>
