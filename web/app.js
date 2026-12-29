@@ -391,7 +391,17 @@ async function example(x) {
     if (chosen !== x || !now.live) return;
     chosen = null;
     shown = x.name; film = null;
-    for (const [name, args] of x.steps) { const r = await use(name, args); if (r.isError) throw new Error(r.content[0].text); }
+    for (const [name, given] of x.steps) {
+      let args = given;
+      if (typeof given === "string") { // the name of a file with the arguments
+        const res = await fetch(given);
+        if (!res.ok) throw new Error("The example could not be loaded.");
+        args = await res.json();
+      }
+      if (shown !== x.name) return; // another one was chosen in the meantime
+      const r = await use(name, args);
+      if (r.isError) throw new Error(r.content[0].text);
+    }
   } catch (err) { say(err.message, true); }
 }
 for (const x of EXAMPLES) { const b = document.createElement("button"); b.x = x; b.textContent = x.name; const s = document.createElement("span"); s.textContent = x.doing; b.append(s); b.onclick = () => example(x); $("examples").append(b); }

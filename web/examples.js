@@ -186,4 +186,6 @@ things: .byte 199,$26,1,0, 199,$26,1,0, 199,$26,1,0, 199,$26,1,0
  .byte 0,$27,1,0, 0,$27,1,0, 0,$27,1,0, 0,$27,1,0
 ` }], ["play_music", { bpm: 96, pulse1: "E5:2 G5:2 B5:4 A5:2 G5:2 D5:4 C5:2 E5:2 G5:4 F#5:2 D5:2 E5:4 R:4 B4:2 E5:2 G5:4 F#5:4 D5:2 B4:2 C5:4 B4:4 E5:4", triangle: "E3:6 R:2 G3:6 R:2 C3:6 R:2 D3:6 R:2 E3:6 R:2 B2:6 R:2 C3:4 D3:4 E3:6 R:2" }]],
 };
-export const EXAMPLES = [parade, robot, jar];
+// ---- Ask a Cat: a talk show. The NES makes the voices. It is a play_show call, kept in its own file. ----
+const cat = { name: "Ask a Cat", doing: "A talk show where dogs call in. The NES makes every voice itself.", steps: [["play_show", "ask-a-cat.json"]] };
+export const EXAMPLES = [cat, parade, robot, jar];

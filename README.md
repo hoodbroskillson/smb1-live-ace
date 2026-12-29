@@ -14,7 +14,7 @@ Like game history? Listen to [Indoor Moon: Video Game Documentaries](https://ope
 
 ## Try it
 
-The [website](https://hoodbroskillson.github.io/smb1-live-ace/) runs the glitch and three examples. There is nothing to install. You need your own, legally obtained copy of Super Mario Bros. (World). None is included. It stays in your browser.
+The [website](https://hoodbroskillson.github.io/smb1-live-ace/) runs the glitch and four examples. There is nothing to install. You need your own, legally obtained copy of Super Mario Bros. (World). None is included. It stays in your browser.
 
 ## Use your own AI agent
 
