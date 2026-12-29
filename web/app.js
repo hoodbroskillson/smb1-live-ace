@@ -222,6 +222,7 @@ const TOOLS = {
   },
 };
 async function status(a) {
+  await opened; // a ROM kept from an earlier visit may still be loading
   if (a.skip && rom && !now.live) post({ type: "skip" });
   for (const end = Date.now() + fit(a.wait_seconds, 0, 50, 0) * 1000; !now.live && Date.now() < end;) await new Promise((r) => setTimeout(r, 200));
   if (!rom) return text("The page is open, but the user still has to drop their own Super Mario Bros. (World) .nes file on it.");
@@ -411,4 +412,4 @@ $("check").onclick = () => {
   w.postMessage({ type: "check", rom });
 };
 hint();
-recall("rom").then((kept) => { if (kept && !rom) return begin(kept); }).catch((x) => say(x.message, true));
+const opened = recall("rom").then((kept) => { if (kept && !rom) return begin(kept); }).catch((x) => say(x.message, true));

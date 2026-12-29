@@ -31,13 +31,13 @@ WHAT IT CAN SHOW
 - 64 sprites of 8x8 pixels, at most 8 on a line. A full new picture takes about 10 frames to send (0.17 s).
 draw converts SVG to this for you. What works: big bold shapes, flat strong colours, few colours close together, dark outlines
 4+ pixels wide, details of 8+ pixels. Shapes on the 8-pixel grid stay clean; in animations, move them 8 pixels at a time.
-Up to 24 frames; big changes between frames limit the speed to about 6 per second. The text option counts in tiles, not pixels. Thin lines, gradients and SVG <text> turn to mush: use the text option for words.
+Up to 24 frames; big changes between frames limit the speed to about 6 per second. The text option counts in tiles, not pixels. Thin lines, gradients and SVG <text> turn to mush: use the text option for words, on a plain background.
 The outer 8 pixels are hidden on many TVs. The NES hides sprites past the 8th on a line; two-tile-wide characters count twice.
 
 WHICH TOOL
 - A picture or a short looping animation: draw. Look at the image it returns and improve it if it does not read well.
 - Something that reacts to the buttons, moves smoothly or runs on its own: run_6502. It keeps the last picture as background.
-- Sound: play_music. It keeps playing across draw and run_6502.
+- Sound: play_music. Notes look like C4:4; the noise track takes only K (kick), S (snare), H (hat) and R (rest), such as K:2 H:2. It keeps playing across draw and run_6502.
 
 run_6502
 - Your code is assembled to $0300 and may use $0300-$06FF (1,024 bytes) and zero page $00-$EF, which starts at 0.
@@ -116,9 +116,10 @@ const words = (text, isError = false) => ({ content: [{ type: "text", text }], .
 const tell = () => { if (agent) last = { name: agent }; if (last) last.at = heard; say("agent", { name: agent, last }); };
 
 /** Runs a tool in the page and waits for its answer. */
-function ask(name, args, who) {
+async function ask(name, args, who) {
   if (who) agent = who;
   heard = Date.now();
+  for (let i = 0; !page && i < 32; i++) await new Promise((r) => setTimeout(r, 250)); // the browser may still be opening it
   if (!page) return words(`The page is not open. Ask the user to open ${URL_} and drop their own Super Mario Bros. (World) .nes file on it.`, true);
   tell();
   const id = randomUUID();

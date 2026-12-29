@@ -41,7 +41,7 @@ Put your JSON files in a temporary folder, not in the project. If you have the `
 | --- | --- |
 | `draw` | `svg` (list; 2 to 24 make an animation), `fps` (up to about 6 for big changes), `text`, `sprites` |
 | `run_6502` | `source`: 6502 assembly with a `tick:` label, for games and smooth motion |
-| `play_music` | `bpm`, `pulse1`, `pulse2`, `triangle`, `noise`, such as `C4:4 E4:4 R:2`. No arguments stops the music |
+| `play_music` | `bpm`, `pulse1`, `pulse2`, `triangle`, `noise`, such as `C4:4 E4:4 R:2`; `noise` takes `K` `S` `H` `R`, such as `K:2 H:2`. No arguments stops the music |
 | `press_buttons` | `buttons`, `frames`: tests a program |
 | `screenshot`, `show_tiles` | none |
 | `read_memory` | `address`, `length` |
