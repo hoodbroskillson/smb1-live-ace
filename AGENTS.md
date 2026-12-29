@@ -8,7 +8,7 @@ If you are here to change this project's code instead, skip to the end.
 
 1. Check for Node 18 or newer with `node --version`. If it is missing, ask whether you may install it, from https://nodejs.org or the system's package manager.
 2. Get the newest version from GitHub: `git clone https://github.com/hoodbroskillson/smb1-live-ace` in the user's home folder. If that folder is there from an earlier time, run `git pull --ff-only` in it. Without git, download and unpack https://github.com/hoodbroskillson/smb1-live-ace/archive/refs/heads/main.zip. Do not use another copy that you find or remember on this computer, unless the user names it.
-3. In that folder, run `node ace.mjs open`. It starts the page in the background and opens http://localhost:8791. The address is local even with the newest version, because agents cannot control the website.
+3. In that folder, run `node ace.mjs open`. It starts the page in the background and opens http://localhost:8791 in its own Chrome or Edge window, where sound plays without a click. The window asks for the ROM once, even if a normal tab had it. The address is local even with the newest version, because agents cannot control the website.
    - If it says that another copy or an older version is running, tell the user which one. After their yes, run `node ace.mjs open --replace`. It ends what is on the page now.
    - If your sandbox blocks the network or local addresses, ask the user to approve the command.
    - If the page stops as soon as your command ends, run `node ace.mjs serve` in a terminal that stays open and ask the user to open the address.
@@ -52,7 +52,6 @@ Put your JSON files in a temporary folder, not in the project. If you have the `
 | `press_buttons` | `buttons`, `frames`: tests a program |
 | `screenshot`, `show_tiles` | none |
 | `read_memory` | `address`, `length` |
-| `wait_for_prompt` | none. Returns what the user types into the page. Call it again to keep listening |
 
 Short arguments can go on the command line: `node ace.mjs call play_music bpm=120 "pulse1=C4:4 E4:4 G4:4"`.
 
@@ -62,11 +61,11 @@ Offer to connect the tool for good, so that new sessions have it from the start:
 
 ## If something goes wrong
 
-- **"The page is not open"**: ask the user to open http://localhost:8791, in one tab only.
+- **"The page is not open"**: run `node ace.mjs open` again.
 - **The port is taken**: set the environment variable `ACE_PORT` to a free port for every command.
 - **"Your program crashed"**: fix the program and send it again. The page recovers by itself.
 - **An old version keeps opening**: another copy holds the port. `node ace.mjs open` says which one, and `--replace` switches.
-- **No sound**: browsers stay silent until the user clicks on the page.
+- **No sound**: a normal browser tab stays silent until the user clicks on it. The window from `node ace.mjs open` does not.
 
 ## Working on the code
 

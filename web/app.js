@@ -26,7 +26,7 @@ const CAST = {
 };
 const screen = $("screen").getContext("2d"), image = screen.createImageData(256, 240), dots = new Uint32Array(image.data.buffer);
 let worker, encoder, rom, chr, rgb, colors, now = { frame: 0, live: false, hung: false, sent: 0, pc: 0 }, ram = new Uint8Array(2048);
-let audio, gain, soundEnd = 0, held = 0, forced = 0, playing = false, tape = null, asked = "", shown = "", jobs = 0, prompts = [], listeners = [], busy = Promise.resolve();
+let audio, gain, soundEnd = 0, held = 0, forced = 0, playing = false, tape = null, shown = "", jobs = 0, busy = Promise.resolve();
 const waits = new Map(), encodes = new Map();
 
 const say = (text, bad) => { if ($("status").textContent !== text) $("status").textContent = text; $("status").classList.toggle("bad", !!bad); };
@@ -70,7 +70,7 @@ async function begin(data) {
     start();
 }
 /** Browsers keep a page silent until somebody clicks or types in it. */
-const sound = () => { $("mute").textContent = audio.state !== "running" ? "Turn on sound" : gain.gain.value > 0 ? "Mute" : "Sound on"; };
+const sound = () => { document.body.classList.toggle("silent", audio.state !== "running"); $("mute").textContent = audio.state !== "running" ? "Turn on sound" : gain.gain.value > 0 ? "Mute" : "Sound on"; };
 function start(fresh) {
   worker?.terminate();
   for (const w of waits.values()) w();
@@ -91,7 +91,7 @@ function start(fresh) {
 }
 const greet = async () => {
   const blank = new Uint8Array(1024).fill(0x24, 0, 960), put = (y, s) => blank.set(font(s), y * 32 + (32 - s.length >> 1));
-  put(11, "GLITCHED!"); put(14, "THE NES IS LISTENING"); put(17, "WHAT SHOULD APPEAR");
+  put(11, "GLITCHED!"); put(14, "THE NES IS LISTENING"); put(17, ONLINE ? "TRY AN EXAMPLE" : "ASK YOUR AGENT");
   post({ type: "show", scene: { pages: [blank], pal: palette([0x0f, 0x30, 0x27, 0x16, 0x0f, 0x30, 0x27, 0x16, 0x0f, 0x30, 0x27, 0x16, 0x0f, 0x30, 0x27, 0x16]), oam: new Uint8Array(256).fill(248), hold: 0 } });
 };
 const palette = (bg) => Uint8Array.from([...bg, ...INKS.flatMap((i) => [bg[0], ...i])]);
@@ -323,7 +323,6 @@ async function handle({ id, name, args }) {
   const entry = note(name, args);
   try {
     if (name === "status") result = await status(args);
-    else if (name === "wait_for_prompt") result = await listen();
     else if (!TOOLS[name]) result = text(`This page has no tool called ${name}.`, true);
     else {
       const ready = await status({});
@@ -338,32 +337,15 @@ async function handle({ id, name, args }) {
   if (!--jobs) document.body.classList.remove("working");
   await fetch("/result", { method: "POST", headers: { "x-ace": "1" }, body: JSON.stringify({ id, result }) }).catch(() => {});
 }
-const DOES = { hear: () => "Listening to a recording", play_show: (a) => a.preview ? "Preparing a show" : "Playing a show with sound", draw: (a) => [a.svg].flat().length > 1 ? `Drawing ${a.svg.length} animation frames` : "Drawing a picture", run_6502: () => "Sending in its own 6502 program", play_music: () => "Playing music", press_buttons: (a) => `Pressing ${[a.buttons].flat().join(" + ")}`, screenshot: () => "Looking at the screen", show_tiles: () => "Looking through the cartridge's tiles", read_memory: () => "Reading memory", wait_for_prompt: () => "Listening for prompts from this page", status: () => "Checking in" };
+const DOES = { hear: () => "Listening to a recording", play_show: (a) => a.preview ? "Preparing a show" : "Playing a show with sound", draw: (a) => [a.svg].flat().length > 1 ? `Drawing ${a.svg.length} animation frames` : "Drawing a picture", run_6502: () => "Sending in its own 6502 program", play_music: () => "Playing music", press_buttons: (a) => `Pressing ${[a.buttons].flat().join(" + ")}`, screenshot: () => "Looking at the screen", show_tiles: () => "Looking through the cartridge's tiles", read_memory: () => "Reading memory", status: () => "Checking in" };
 function note(name, args) {
   const li = document.createElement("li");
   li.textContent = DOES[name]?.(args) || name;
-  if (name === "status" || name === "wait_for_prompt") { const top = $("log").firstChild; if (top?.textContent === li.textContent) return top; }
+  if (name === "status") { const top = $("log").firstChild; if (top?.textContent === li.textContent) return top; }
   $("log").prepend(li);
   while ($("log").children.length > 6) $("log").lastChild.remove();
   return li;
 }
-function listen() {
-  if (prompts.length) return Promise.resolve(text(prompts.shift()));
-  return new Promise((ok) => {
-    const mine = (p) => { clearTimeout(t); listeners = listeners.filter((l) => l !== mine); hint(); ok(text(p)); };
-    const t = setTimeout(() => mine("Nobody has typed a prompt yet. Call wait_for_prompt again to keep listening."), 50000);
-    listeners.push(mine); hint();
-  });
-}
-const hint = () => { $("hint").textContent = listeners.length ? "Your agent is listening." : prompts.length ? "Waiting for your agent to pick this up." : "Tell your agent: “listen for prompts from the page”. Or just prompt it where you normally do."; };
-$("ask").onsubmit = (ev) => {
-  ev.preventDefault();
-  const p = $("prompt").value.trim();
-  if (!p) return;
-  $("prompt").value = ""; asked = p;
-  listeners.length ? listeners[0](p) : prompts.push(p);
-  hint();
-};
 
 // ---- Link to the connector ----
 let last = null; // the agent that was here before, and when
@@ -377,7 +359,7 @@ const connection = (state, who) => {
 };
 if (ONLINE) { document.body.classList.add("isonline"); connection("online"); }
 else {
-  const link = new EventSource("/events");
+  const link = new EventSource("/events" + location.search);
   link.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.type === "agent") { last = m.last; connection(m.name ? "agent" : "page", m.name); }
@@ -426,8 +408,7 @@ const FILM = ["avc1.4D401F", "avc1.42E01F", "avc1.640028"].map((v) => `video/mp4
 $("share").onclick = () => {
   const open = $("sharing").hidden; $("sharing").hidden = !open; $("share").setAttribute("aria-expanded", open);
   if (!open) return;
-  const what = asked.length > 80 ? asked.slice(0, 79) + "…" : asked;
-  $("post").value = `${shown ? `"${shown}" is running` : what ? `I asked my AI agent for "${what}" and it appeared` : ONLINE ? "I'm running new code" : "My AI agent is running its own code"} live inside Super Mario Bros., through the World 1-2 glitch.\n\nBy @LazyChillZone. Try it: ${SITE}`;
+  $("post").value = `${shown ? `"${shown}" is running` : ONLINE ? "I'm running new code" : "My AI agent is running its own code"} live inside Super Mario Bros., through the World 1-2 glitch.\n\nBy @LazyChillZone. Try it: ${SITE}`;
   $("clip").textContent = film ? "Save the whole show" : "Save 10-second video";
   if (!FILM) { $("clip").disabled = true; saved("This browser cannot save a video that X accepts. Save a picture, or use a current Chrome or Edge for video. Nothing is posted until you press Post on X."); }
   $("post").focus(); $("post").setSelectionRange(0, 0); $("post").scrollTop = 0;
@@ -480,6 +461,13 @@ $("play").onclick = () => setPlaying(!playing);
 $("skip").onclick = () => { setPlaying(true); post({ type: "skip" }); $("skip").disabled = true; $("skip").textContent = "Skipping…"; };
 $("again").onclick = () => start(true);
 $("forget").onclick = async () => { await forget().catch(() => {}); location.reload(); };
+// The window that "ace.mjs open" makes has no sign-ins of its own: links go to the normal browser.
+if (location.search === "?window") addEventListener("click", (ev) => {
+  const a = ev.target.closest?.("a[target=_blank]");
+  if (!a) return;
+  ev.preventDefault();
+  fetch("/go", { method: "POST", headers: { "x-ace": "1" }, body: JSON.stringify({ url: a.href }) });
+});
 let silent = false;
 addEventListener("pointerdown", () => { silent = audio?.state === "suspended"; audio?.resume(); }, true);
 addEventListener("keydown", () => { silent = audio?.state === "suspended"; audio?.resume(); }, true);
@@ -496,5 +484,4 @@ $("check").onclick = () => {
   };
   w.postMessage({ type: "check", rom });
 };
-hint();
 const opened = recall("rom").then((kept) => { if (kept && !rom) return begin(kept); }).catch((x) => say(x.message, true));

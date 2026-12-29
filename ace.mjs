@@ -179,11 +179,10 @@ const TOOLS = [
   { name: "screenshot", description: "See what the NES shows now.", inputSchema: { type: "object", properties: {} } },
   { name: "show_tiles", description: "See the game's tiles with their numbers: sprites on the left, background on the right.", inputSchema: { type: "object", properties: {} } },
   { name: "read_memory", description: "Read NES RAM, to debug a program.", inputSchema: { type: "object", properties: { address: int("Start", 0, 2047), length: int("Bytes", 1, 256) }, required: ["address", "length"] } },
-  { name: "wait_for_prompt", description: "Wait for somebody to type a prompt into the page, then make it appear on the NES. Returns after at most 50 seconds; call again to keep listening.", inputSchema: { type: "object", properties: {} } },
 ];
 
 const STOPS = ["serve", "start"].includes(process.argv[2]) || (!process.argv[2] && process.stdin.isTTY); // an agent's own connector is not stopped from outside
-let page = null, last = null, heard = 0, agent = "", owner = false, seen = Infinity; // seen: when an agent in another process was last heard from
+let page = null, own = false, last = null, heard = 0, agent = "", owner = false, seen = Infinity; // seen: when an agent in another process was last heard from
 const pending = new Map();
 const say = (type, data = {}) => page?.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
 const words = (text, isError = false) => ({ content: [{ type: "text", text }], ...(isError && { isError }) });
@@ -197,7 +196,7 @@ async function ask(name, args, who) {
   if (who) agent = who;
   heard = Date.now();
   for (let i = 0; !page && i < 32; i++) await new Promise((r) => setTimeout(r, 250)); // the browser may still be opening it
-  if (!page) return words(`The page is not open. Ask the user to open ${URL_} and drop their own Super Mario Bros. (World) .nes file on it.`, true);
+  if (!page) return words(`The page is not open. Run "node ace.mjs open", or ask the user to open ${URL_}. The first time they drop their own Super Mario Bros. (World) .nes file on it.`, true);
   tell();
   if (args.audio) { // the page fetches the file from here, under a name nobody can guess
     const file = String(args.audio), key = randomUUID();
@@ -223,7 +222,7 @@ const server = createServer(async (req, res) => {
       if (site && site !== "same-origin") return send(403, "{}");
       say("replaced"); page?.end();
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
-      page = res;
+      page = res; own = req.url.endsWith("?window");
       say("path", { path: SELF, run: RUN, manual: join(dirname(HERE), "AGENTS.md").replaceAll("\\", "/") }); // for the setup steps on the page
       tell();
       const beat = setInterval(() => res.write(": \n\n"), 15000);
@@ -234,7 +233,7 @@ const server = createServer(async (req, res) => {
       if (!file || site && site !== "same-origin") return send(404, "{}");
       return send(200, await readFile(file), "application/octet-stream");
     }
-    if (path === "/copy") return send(200, JSON.stringify({ path: SELF, code: CODE })); // so that "open" can tell copies apart
+    if (path === "/copy") return send(200, JSON.stringify({ path: SELF, code: CODE, window: !!page && own })); // so that "open" can tell copies apart
     if (req.method === "POST") {
       if (req.headers["x-ace"] !== "1") return send(403, "{}"); // other sites cannot set this header
       const b = await body(req);
@@ -247,6 +246,7 @@ const server = createServer(async (req, res) => {
         return send(200, "{}");
       }
       if (path === "/call") { seen = Infinity; const r = await ask(b.name, b.args || {}, b.agent); heard = Date.now(); seen = heard + (b.once ? 110000 : 0); return send(200, JSON.stringify(r)); } // a shell call has no process that says "still here"
+      if (path === "/go") { if (LINKS.some((l) => String(b.url).startsWith(l))) visit(new URL(b.url).href); return send(200, "{}"); }
       if (path === "/stop") { send(200, JSON.stringify({ stopped: STOPS })); if (STOPS) setTimeout(() => process.exit(0), 200); return; }
       return send(404, "{}");
     }
@@ -313,9 +313,18 @@ function setup(kind) {
   console.log(`${tool ? `The "${tool}" command did not work here, so add it by hand.\n\n` : ""}Add an MCP server to your agent:\n  Name      mario\n  Type      STDIO\n  Command   node\n  Argument  ${SELF}\n
 In the ChatGPT desktop app: Settings, MCP servers, Add server, then Restart.`);
 }
-function browse() {
-  const [cmd, ...args] = { win32: ["cmd", "/c", "start", "", URL_], darwin: ["open", URL_] }[process.platform] || ["xdg-open", URL_];
-  spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+const LINKS = ["https://x.com/", "https://open.spotify.com/", "https://github.com/hoodbroskillson/", "https://hoodbroskillson.github.io/"];
+function start(cmd, args) { return new Promise((ok) => { const p = spawn(cmd, args, { stdio: "ignore", detached: true }); p.on("error", () => ok(false)); p.on("spawn", () => { p.unref(); ok(true); }); }); }
+/** Opens an address in the user's normal browser. */
+const visit = (url) => process.platform === "win32" ? start("rundll32", ["url.dll,FileProtocolHandler", url]) : start(process.platform === "darwin" ? "open" : "xdg-open", [url]);
+/** Opens the page in a window of its own, because a normal tab stays silent until somebody clicks on it. */
+async function browse() {
+  const { env } = process, win = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA].filter(Boolean);
+  const all = process.platform === "win32" ? ["Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"].flatMap((f) => win.map((d) => join(d, f)))
+    : process.platform === "darwin" ? ["Google Chrome", "Microsoft Edge"].map((n) => `/Applications/${n}.app/Contents/MacOS/${n}`) : ["google-chrome", "chromium", "microsoft-edge"].map((n) => `/usr/bin/${n}`);
+  const app = env.ACE_BROWSER === "default" ? null : all.find(existsSync);
+  if (app && await start(app, [`--app=${URL_}/?window`, `--user-data-dir=${join(HOME, "window")}`, "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--no-default-browser-check", "--window-size=1100,900"])) return;
+  await visit(URL_);
 }
 
 const [given, name, json] = process.argv.slice(2);
@@ -364,7 +373,7 @@ if (mode === "open") {
   let ok = was;
   for (let i = 0; !ok && i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); ok = await up(); }
   if (!ok) { console.error(`The page did not start. Port ${PORT} may be used by another program: set ACE_PORT to a free port.`); process.exit(1); }
-  browse();
+  if (!(await fetch(`http://127.0.0.1:${PORT}/copy`).then((r) => r.json()).catch(() => ({}))).window) await browse(); // one window is enough
   console.log(`${was ? "Already running" : "Running"} on ${URL_} from ${SELF}. If no browser opened, open that address. "node ace.mjs stop" ends it.`);
   await new Promise((r) => setTimeout(r, 300));
   process.exit(0);
@@ -372,7 +381,7 @@ if (mode === "open") {
 const first = await listen().catch((x) => { console.error(x.message); process.exit(1); });
 if (mode === "start") {
   console.log(`${first ? "Running" : "Already running"} on ${URL_}${first ? ". Press Ctrl+C to stop." : ""}`);
-  browse();
+  await browse();
 } else if (mode === "serve") {
   if (!first) { console.error(`Port ${PORT} is already in use.`); process.exit(1); }
   console.log(`Open ${URL_}`);

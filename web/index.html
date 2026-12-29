@@ -35,7 +35,7 @@ dd{margin:0;color:var(--gold)}
 .links a{display:flex;align-items:center;gap:16px;margin:4px;padding:12px 16px;background:#000;color:var(--soft);text-decoration:none;box-shadow:0 -4px var(--gold),0 4px var(--gold),-4px 0 var(--gold),4px 0 var(--gold)}
 .links i{font-style:normal}.links b{display:block;color:var(--gold)}.links svg{flex:none;width:32px;height:32px}.links a:hover{background:var(--red)}.links a:hover :is(b,i){color:#fff}
 /* A text box: four straight edges, so the corners stay open by one dot. */
-.box,.tv,pre,input#prompt,textarea{background:#000;border:0;margin:4px;box-shadow:0 -4px var(--ink),0 4px var(--ink),-4px 0 var(--ink),4px 0 var(--ink)}
+.box,.tv,pre,textarea{background:#000;border:0;margin:4px;box-shadow:0 -4px var(--ink),0 4px var(--ink),-4px 0 var(--ink),4px 0 var(--ink)}
 .box{padding:20px 20px 4px}.box+.box{margin-top:28px}
 h1{font-size:32px;line-height:40px}h2,h3{font-size:16px;color:var(--gold)}
 .tv{position:relative;aspect-ratio:256/240;overflow:clip;overflow-clip-margin:4px}
@@ -50,7 +50,7 @@ button,.button{display:inline-flex;align-items:center;justify-content:center;fon
 :is(button,.button):hover:not(:disabled){background:#fff;color:#000;box-shadow:0 -4px #fff,0 4px #fff,-4px 0 #fff,4px 0 #fff}
 button:disabled{background:var(--grey);box-shadow:0 -4px var(--grey),0 4px var(--grey),-4px 0 var(--grey),4px 0 var(--grey);cursor:default}
 :is(button,.button,summary,a):focus-visible{outline:4px solid var(--gold);outline-offset:6px}
-:is(input#prompt,textarea):focus-visible{outline:0;box-shadow:0 -4px var(--gold),0 4px var(--gold),-4px 0 var(--gold),4px 0 var(--gold)}
+textarea:focus-visible{outline:0;box-shadow:0 -4px var(--gold),0 4px var(--gold),-4px 0 var(--gold),4px 0 var(--gold)}
 .bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:24px}body:not(.loaded) :is(.controls,.tries),#skip:disabled{display:none}
 .controls button:not(#skip,:hover){background:#000;box-shadow:0 -4px #fff,0 4px #fff,-4px 0 #fff,4px 0 #fff}
 /* The examples are a title-screen menu with a cursor. */
@@ -67,11 +67,11 @@ button:disabled{background:var(--grey);box-shadow:0 -4px var(--grey),0 4px var(-
 .cross button{margin:0;padding:0;background:none;box-shadow:none}
 .cross [data-pad="16"]{grid-area:1/2}.cross [data-pad="64"]{grid-area:2/1}.cross [data-pad="128"]{grid-area:2/3}.cross [data-pad="32"]{grid-area:3/2}
 .pad>button{width:60px;height:60px;font-size:24px}
-[data-link=agent] #agent{color:var(--green)}[data-link=agent] .connect,body:not([data-link=was]) .idle,#connect:not(.again)>summary,.isonline :is(#connect,#ask,#log),body:not(.isonline) .online{display:none}
+[data-link=agent] #agent{color:var(--green)}[data-link=agent] .connect,body:not([data-link=was]) .idle,#connect:not(.again)>summary,.isonline :is(#connect,#log),body:not(.isonline) .online{display:none}
 pre{padding:12px;margin-bottom:16px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 -4px var(--sky),0 4px var(--sky),-4px 0 var(--sky),4px 0 var(--sky)}code{font:inherit;color:var(--soft)}
 .copy{margin-bottom:20px}
 #bytes{height:120px;overflow:hidden;color:var(--green)}
-form div{display:flex;gap:12px;margin:8px 0}form div{flex-wrap:wrap}input#prompt{flex:1 1 200px}input#prompt,textarea{font:inherit;color:#fff;padding:10px 12px;border-radius:0}textarea{display:block;width:calc(100% - 8px);margin:8px 4px 20px;resize:vertical}
+#unmute{display:none;position:absolute;left:0;right:0;bottom:16px;margin:auto;width:max-content;padding:10px 16px;background:var(--red,#c72e00);color:#fff;pointer-events:none}.loaded.silent #unmute{display:block}textarea{font:inherit;color:#fff;padding:10px 12px;border-radius:0}textarea{display:block;width:calc(100% - 8px);margin:8px 4px 20px;resize:vertical}
 ::placeholder{color:var(--sky);opacity:1}
 #log{list-style:none;padding:0}#log li{padding:2px 0;color:var(--soft)}#log li:first-child{color:#fff}#log li::before{content:"… "}#log .finished::before{content:"✓ ";color:var(--green)}#log .failed::before{content:"✗ ";color:var(--gold)}
 summary{list-style:none;cursor:pointer;min-height:44px;padding:8px 0;display:flex;align-items:center;gap:12px}summary::-webkit-details-marker{display:none}summary::before{content:"▶";color:var(--gold)}[open]>summary::before{content:"▼"}summary:hover{color:var(--gold)}
@@ -99,7 +99,7 @@ footer p{max-width:900px;margin:0 auto 12px}
   <p>A glitch in World 1-2 makes the unmodified game run controller input as code. From there, your agent can draw, play music and write games on the NES.</p>
 </header>
 <section class="game">
-  <div class="tv"><canvas id="screen" width="256" height="240" role="img" aria-label="NES picture"></canvas>
+  <div class="tv"><canvas id="screen" width="256" height="240" role="img" aria-label="NES picture"></canvas><div id="unmute" aria-hidden="true">Click for sound</div>
     <label class="drop"><b>Drop your<br><i>(legally obtained)</i><br>NES Mario ROM here</b><span>Or click to choose it.<br>It stays in this browser.</span><input id="rom" type="file" aria-label="Choose your legally obtained NES Mario ROM"></label></div>
   <div class="track"><div id="done"></div></div>
   <p id="status" role="status">Waiting for your ROM.</p>
@@ -135,7 +135,6 @@ footer p{max-width:900px;margin:0 auto 12px}
 Read AGENTS.md in that repo and follow it.</code></pre><button class="copy">Copy message</button>
     <p><small>It opens a copy of this page that your agent controls. You add your ROM once more there.</small></p>
   </div>
-  <form id="ask"><label for="prompt">What should appear?</label><div><input id="prompt" autocomplete="off" placeholder="A cat surfing a pizza"><button>Send</button></div><small id="hint"></small></form>
   <ol id="log" aria-label="What the agent is doing"></ol>
  </div>
  <div class="box">

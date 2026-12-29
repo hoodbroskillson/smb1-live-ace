@@ -44,7 +44,6 @@ npm 12 and later only install from GitHub when told to, which is what `--allow-g
 ## On the page
 
 - **Skip to the glitch** saves you the 58-second run. Later visits start right after the glitch.
-- **What should appear?** sends a request to your agent. First tell it "listen for prompts from the page".
 - **Share on X** saves a video or a picture and opens a post for you to edit. You attach the file and press Post yourself.
 - **Forget my ROM** deletes everything the page has kept in your browser.
 
