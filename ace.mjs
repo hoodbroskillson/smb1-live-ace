@@ -184,7 +184,7 @@ const TOOLS = [
 const STOPS = ["serve", "start"].includes(process.argv[2]) || (!process.argv[2] && process.stdin.isTTY); // an agent's own connector is not stopped from outside
 let page = null, own = false, last = null, heard = 0, agent = "", owner = false, seen = Infinity; // seen: when an agent in another process was last heard from
 const pending = new Map();
-const say = (type, data = {}) => page?.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
+const say = (type, data = {}) => page?.write(`id: 1\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
 const words = (text, isError = false) => ({ content: [{ type: "text", text }], ...(isError && { isError }) });
 
 /** Tells the page who is connected, or who was here last. */
@@ -220,8 +220,10 @@ const server = createServer(async (req, res) => {
     const site = req.headers["sec-fetch-site"], path = new URL(req.url, URL_).pathname;
     if (path === "/events") {
       if (site && site !== "same-origin") return send(403, "{}");
-      say("replaced"); page?.end();
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+      // A tab that reconnects by itself, after a restart, must not push out the page that is open now. A new one may.
+      if (page && req.headers["last-event-id"]) return res.end(`data: ${JSON.stringify({ type: "replaced" })}\n\n`);
+      say("replaced"); page?.end();
       page = res; own = req.url.endsWith("?window");
       say("path", { path: SELF, run: RUN, manual: join(dirname(HERE), "AGENTS.md").replaceAll("\\", "/") }); // for the setup steps on the page
       tell();
