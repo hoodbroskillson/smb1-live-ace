@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Connects an AI agent to the page. No packages needed. AGENTS.md explains how an agent uses this.
 //   node ace.mjs                      in a terminal: run the page and open it. From an agent: MCP server on stdin/stdout.
-//   node ace.mjs open                 run the page in the background and open it
+//   node ace.mjs open                 run the page in the background and open it. --replace: even if another copy runs
 //   node ace.mjs stop                 stop the page that "open" or "serve" started
 //   node ace.mjs serve                run the page, do not open it
 //   node ace.mjs call TOOL key=value  one tool call from a shell. "call draw @file.json" reads the arguments from a file.
@@ -13,13 +13,14 @@ import { homedir, tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const PORT = +(process.env.ACE_PORT || 8791), URL_ = `http://localhost:${PORT}`;
 // npx runs from a cache that can be emptied, so "setup" puts a copy in the home folder for agents to use.
 const HERE = fileURLToPath(import.meta.url), CACHED = /[\\/]_npx[\\/]/.test(HERE), HOME = join(homedir(), ".smb1-live-ace");
 const SELF = (CACHED ? join(HOME, "ace.mjs") : HERE).replaceAll("\\", "/"), RUN = CACHED ? "npx --allow-git=root github:hoodbroskillson/smb1-live-ace" : `node "${SELF}"`;
+const CODE = createHash("sha256").update(readFileSync(HERE)).digest("hex").slice(0, 12); // which version of this file runs
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", wasm: "application/wasm", txt: "text/plain; charset=utf-8", svg: "image/svg+xml", png: "image/png", gif: "image/gif", ttf: "font/ttf" };
 
 const GUIDE = `You are drawing on a real, unmodified Super Mario Bros. running in an emulated NES. A glitch in World 1-2 let a small
@@ -28,7 +29,7 @@ resident program into its RAM. Everything you send arrives through the controlle
 THE GOAL
 Make something people stop scrolling for: a tiny music video, a scene, a joke with a punchline. It should look and sound far better than
 anyone expects from a 1985 cartridge. A static picture with beeps is a first test, never the result. Unless the user asked for a game or a
-quick picture, make a show with play_show: a real recording, big expressive characters, and cuts on the beat.
+quick picture, make a show with play_show: characters who speak, chip music, big expressive faces, and cuts on the beat.
 
 WHAT THE NES CAN SHOW
 - One 256x240 picture made of 32x30 tiles of 8x8 pixels, taken from the game's own 256 background tiles. No new tiles can be made.
@@ -65,12 +66,22 @@ HOW TO DIRECT IT
 - Save the best visual idea for the drop. End on an image or a joke, not a fade.
 - Avoid flashing the whole screen more than three times a second. It can cause seizures.
 
-SOUND
+VOICES: ALWAYS MADE BY THE NES
+- Whenever somebody speaks, use "voice" in play_show. A 6502 speech synthesizer in the NES's memory makes the voice: no recording is sent.
+  Never use the computer's speech voice, an online voice, or a recording that you made for this. The point is that the glitched game talks.
+- Write each line in ARPAbet, with 1 behind the stressed vowel and 0 behind weak ones, and . , ? ! for the melody:
+  "HH AH0 L OW1 , W ER1 L D ." is "Hello, world." Write what is said, not what is spelled: "DH AH0 L AY1 T" for "the light".
+- It sounds like a talking toy from the eighties. Short lines of 2 to 7 common words work best. Always show the words as a caption too.
+- Give every character a voice: pitch in Hz (60 to 320; deep 80, normal 115, high 200), size (0.8 giant to 1.4 tiny), speed (0.5 to 2).
+- One mouth: lines must not overlap. The answer says when every line starts and ends. Time the pictures and captions by it.
+- "music" in play_show takes the same tracks as play_music and gets quieter by itself while somebody speaks. S, SH, T and K use the noise channel.
+- Lip sync with by "voice" works with these lines.
+
+RECORDINGS
+- Only for a song or a sound that the user supplies. A show has either "audio" or "voice" and "music", not both.
 - play_show plays any recording at 13.6 kHz, 7 bits, mono, like a small radio. Voices, drums and full songs come through. Loudness is evened out for you.
-- Use the sound the user gives you. Without one, make a real one: write a script that renders a WAV with several layers (drums with punch,
-  bass, chords, a lead with vibrato, effects), or use the computer's own speech voice for the lines, with pitch and timing changed to fit.
-  Computer voices: change the pitch by an eighth at most, keep the formants, speak a little slower than normal, and give every character its own voice.
-  Leave space around the voice. Very deep bass and very high sounds are lost, so give the bass some overtones.
+- Without one, use voice and music. For a show without words you may also write a script that renders a WAV with several layers (drums with
+  punch, bass, chords, a lead with vibrato, effects). Very deep bass and very high sounds are lost, so give the bass some overtones.
 - Do not download songs or copy an artist's recording unless the user supplies the file.
 - You cannot listen. Call hear with the file: it returns tempo, first beat, the big changes, and loudness and voice over time. Time everything by it.
 
@@ -80,8 +91,9 @@ WHICH TOOL
 - draw: a quick picture or short loop, about 6 pictures per second. 64 sprites of 8x8 pixels can be added, at most 8 on a line.
 - play_music: chip music under a game. Notes look like C4:4; the noise track takes only K (kick), S (snare), H (hat) and R (rest), such as K:2 H:2.
 
-play_show, as JSON:
-  { "audio": "/path/song.wav", "bpm": 128, "first_beat": 0.21,
+play_show, as JSON (with a recording: "audio": "/path/song.wav" and "first_beat" instead of voice and music):
+  { "bpm": 128, "music": { "pulse1": "C5:4 E5:4 G5:8", "triangle": "C3:8 G3:8", "noise": "K:4 H:4 S:4 H:4" },
+    "voice": [ { "at": 0.3, "phonemes": "IH1 Z DH IH1 S TH IH1 NG AA1 N ?", "pitch": 120 }, { "beat": 13, "phonemes": "L EH1 T S D AE1 N S !", "pitch": 120 } ],
     "pictures": { "shut": { "scene": "face", "svg": "<svg ...>" }, "half": { "scene": "face", "svg": "..." }, "open": { "scene": "face", "svg": "..." },
                   "title": "<svg ...>", "dance1": { "scene": "dance", "svg": "..." }, "dance2": { "scene": "dance", "svg": "..." } },
     "timeline": [ { "at": 0, "show": ["shut", "half", "open"], "by": "voice", "caption": "IS THIS THING ON!" },
@@ -154,8 +166,10 @@ const TOOLS = [
   { name: "run_6502", description: "Assemble 6502 code, send it into the NES through the controller port and run it live. For games and anything that moves or reacts to buttons. See guide for the rules. Keeps the current picture as background.", inputSchema: { type: "object", properties: { source: str("Assembly source with a tick: label, called every frame, and an optional init: label") }, required: ["source"] } },
   { name: "play_music", description: "Play music on the NES sound chip. Notes are NOTE+OCTAVE:LENGTH in sixteenths, such as 'C4:4 F#4:2 R:2'. R is a rest. Call with no tracks to stop.", inputSchema: { type: "object", properties: { bpm: int("Beats (4 sixteenths) per minute, default 120", 30, 400), pulse1: str("Lead"), pulse2: str("Harmony"), triangle: str("Bass"), noise: str("Drums: K:4 kick, S:4 snare, H:2 hat"), sustain: { type: "boolean", description: "Hold the pulse notes instead of letting them fade" }, loop: { type: "boolean", description: "Default true" } } } },
   { name: "hear", description: "Measure a sound file, since you cannot listen to it: length, tempo, first beat, where the music changes, and loudness and voice over time. Use the result to time a show.", inputSchema: { type: "object", properties: { audio: str("Path of a WAV, MP3, OGG, FLAC or M4A file on this computer") }, required: ["audio"] } },
-  { name: "play_show", description: "The best-looking and best-sounding option: a real recording (song, voice, effects) together with animated pictures, cut to the beat, with lip sync and captions. Returns a storyboard of what the NES draws. Read the guide first.", inputSchema: { type: "object", properties: {
-    audio: str("Path of a sound file on this computer. It is played through the NES's own sound output."),
+  { name: "play_show", description: "The best option: characters who speak with a voice that the NES itself makes, chip music or the user's own recording, and animated pictures cut to the beat, with lip sync and captions. Returns a storyboard of what the NES draws. Read the guide first.", inputSchema: { type: "object", properties: {
+    voice: { type: "array", maxItems: 200, description: "Spoken lines. The NES makes the voice itself with a speech synthesizer in its memory. Use this for everything that is spoken.", items: { type: "object", properties: { at: { type: "number", description: "Seconds" }, beat: { type: "number", description: "Or the beat number" }, phonemes: str("The line in ARPAbet with stress and punctuation, such as 'HH AH0 L OW1 , W ER1 L D .'"), pitch: { type: "number", minimum: 60, maximum: 320, description: "Hz, default 115" }, speed: { type: "number", minimum: 0.5, maximum: 2 }, size: { type: "number", minimum: 0.8, maximum: 1.4, description: "Size of the voice: 0.8 giant, 1 man, 1.15 woman, 1.3 child or tiny creature" } }, required: ["phonemes"] } },
+    music: { type: "object", description: "Chip music under the voice: pulse1, pulse2, triangle, noise, sustain, loop, as in play_music", additionalProperties: true },
+    audio: str("Path of a recording that the user supplied, on this computer, instead of voice and music. Never a computer voice."),
     pictures: { type: "object", description: "Up to 96 pictures by name. Each is an SVG string, or { svg, scene, text, text_color }. Pictures with the same scene name share colours, which makes switching between them fast.", additionalProperties: true },
     timeline: { type: "array", maxItems: 1000, description: "What to show from when on, in order", items: { type: "object", properties: { at: { type: "number", description: "Seconds" }, beat: { type: "number", description: "Or the beat number, counted from first_beat" }, show: { description: "A picture name, or a list of names to switch between. Left out: keep the last." }, by: { type: "string", enum: ["beat", "voice"], description: "How a list switches: with the beat, or with the voice (list the mouth from closed to wide open)" }, per_beat: { type: "number", description: "Switches per beat, default 1" }, caption: str("Up to 32 characters, in the game's font on row 26"), shake: { type: "boolean", description: "A short jolt, for hits" } } } },
     bpm: { type: "number" }, first_beat: { type: "number", description: "Seconds" }, seconds: { type: "number", description: "Length. Default: the length of the sound", maximum: 300 },
@@ -220,6 +234,7 @@ const server = createServer(async (req, res) => {
       if (!file || site && site !== "same-origin") return send(404, "{}");
       return send(200, await readFile(file), "application/octet-stream");
     }
+    if (path === "/copy") return send(200, JSON.stringify({ path: SELF, code: CODE })); // so that "open" can tell copies apart
     if (req.method === "POST") {
       if (req.headers["x-ace"] !== "1") return send(403, "{}"); // other sites cannot set this header
       const b = await body(req);
@@ -334,13 +349,23 @@ if (mode === "stop") {
 }
 if (mode === "open") {
   const up = () => fetch(`http://127.0.0.1:${PORT}/ace.wasm`, { method: "GET" }).then((r) => r.ok, () => false);
-  const was = await up();
+  let was = await up();
+  if (was) { // is it this copy, and this version of it?
+    const other = await fetch(`http://127.0.0.1:${PORT}/copy`).then((r) => r.ok ? r.json() : null).catch(() => null), same = other?.path === SELF;
+    if (!same || other.code !== CODE) {
+      const what = same ? "An older version of this copy" : other ? `Another copy, ${other.path},` : "Another or older copy";
+      if (!process.argv.includes("--replace")) { console.error(`${what} is already running on ${URL_}, so this one was not opened.\nThis copy: ${SELF}\nTo switch to it, which ends what is on the page now: node ace.mjs open --replace`); process.exit(1); }
+      const r = await post("/stop", {}).catch(() => null);
+      if (!r?.stopped) { console.error(`${what} is run by an agent's own connector and stops when that agent's session ends. Or set ACE_PORT to a free port.`); process.exit(1); }
+      for (let i = 0; was && i < 40; i++) { await new Promise((r) => setTimeout(r, 100)); was = await up(); }
+    }
+  }
   if (!was) spawn(process.execPath, [HERE, "serve"], { stdio: "ignore", detached: true, windowsHide: true }).unref();
   let ok = was;
   for (let i = 0; !ok && i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); ok = await up(); }
   if (!ok) { console.error(`The page did not start. Port ${PORT} may be used by another program: set ACE_PORT to a free port.`); process.exit(1); }
   browse();
-  console.log(`${was ? "Already running" : "Running"} on ${URL_}. If no browser opened, open that address. "node ace.mjs stop" ends it.`);
+  console.log(`${was ? "Already running" : "Running"} on ${URL_} from ${SELF}. If no browser opened, open that address. "node ace.mjs stop" ends it.`);
   await new Promise((r) => setTimeout(r, 300));
   process.exit(0);
 }

@@ -6,7 +6,7 @@
 
 ### [Try it in your browser](https://hoodbroskillson.github.io/smb1-live-ace/)
 
-A glitch in World 1-2 makes the unmodified game run controller input as code. Your agent uses it to play whole music videos with real recorded sound, and to write small games, while you watch. Speedrunners call this arbitrary code execution, or ACE.
+A glitch in World 1-2 makes the unmodified game run controller input as code. Your agent uses it to play whole shows with characters who speak, music videos with your own recordings, and to write small games, while you watch. Speedrunners call this arbitrary code execution, or ACE.
 
 By [hoodbroskillson](https://github.com/hoodbroskillson) and Claude. Follow [@LazyChillZone on X](https://x.com/LazyChillZone) for more like this.
 
@@ -61,6 +61,7 @@ It should, but we have only run it on RatNES, an emulator. The game receives not
 2. That input loads a 250-byte program, which stays in NES memory and takes orders from the controller port.
 3. Your agent's pictures, music and code become those orders, about 130 bytes per frame.
 4. For a show, a 474-byte player takes over. Its loop takes exactly one video frame. It reads 424 bytes from the controller port each time: 226 sound samples (13.6 kHz, 7 bits) and the changes for the next picture.
+5. When characters speak, no recording is involved. Another player, 762 bytes, is a speech synthesizer: it gets only the shape of a mouth 60 times a second (11 numbers) and works out the voice from that inside the NES, 6,800 times a second. The music comes from the sound chip.
 
 Pictures are built from the tiles already in the cartridge, so they look blocky. If an agent's program crashes, the emulator goes back to a copy of the console made just after the glitch.
 

@@ -3,6 +3,7 @@ import { NAMES, USER } from "./monitor.js";
 import { compose, HOLD, LIMIT } from "./feeder.js";
 import { render, sheet } from "./encode.js";
 import { FPS, rehearse } from "./film.js";
+import { speak } from "./speech.js";
 import { load, master, measure, mouth, describe } from "./sound.js";
 import { EXAMPLES } from "./examples.js";
 import { recall, remember, forget } from "./store.js";
@@ -190,8 +191,16 @@ async function plan(a) {
     return { ...e, at: Math.max(0, +at) };
   }).sort((p, q) => p.at - q.at);
   steps[0].at = 0;
-  const heard = a.audio ? await load(a.audio) : null, m = heard && await measure(heard);
-  const seconds = Math.min(300, +a.seconds || (m ? m.seconds : steps.at(-1).at + 4));
+  const lines = a.voice || [];
+  if (!Array.isArray(lines) || lines.length > 200) throw new Error("voice needs a list of up to 200 lines.");
+  if (a.audio && (lines.length || a.music)) throw new Error("A show has either a recording (audio) or the NES's own voice and music (voice, music), not both: a recording takes up the whole controller port.");
+  const own = lines.length || a.music ? speak(lines.map((l, i) => {
+    const at = l.beat !== undefined ? zero + l.beat * beat : l.at;
+    if (!Number.isFinite(+at) || at < 0) throw new Error(`Voice line ${i + 1} needs "at" (seconds) or "beat".`);
+    return { ...l, at: +at };
+  }).sort((p, q) => p.at - q.at), a.music && { bpm: a.bpm, ...a.music }, Math.min(300, +a.seconds || 0), steps.at(-1).at + (lines.length ? 1 : 4)) : null;
+  const heard = a.audio ? await load(a.audio) : null, m = own ? own.heard : heard && await measure(heard);
+  const seconds = own ? own.frames / FPS : Math.min(300, +a.seconds || (m ? m.seconds : steps.at(-1).at + 4));
   const captions = steps.some((s) => s.caption), groups = new Map();
   for (const p of named) { // pictures of one scene share their colours, so little has to be sent between them
     const key = JSON.stringify([p.scene ?? p.name, p.text, p.text_color]);
@@ -226,7 +235,7 @@ async function plan(a) {
     }
   });
   const ready = heard ? await master(heard) : { sound: new Float32Array(1), rate: 24000 };
-  return { cues: cues.map(({ frame, page, pal, cut, shake, at }) => ({ frame, page, pal, cut, shake, at })), ...ready, frames: Math.round(seconds * FPS) };
+  return { cues: cues.map(({ frame, page, pal, cut, shake, at }) => ({ frame, page, pal, cut, shake, at })), ...ready, frames: Math.round(seconds * FPS), talk: own?.talk, notes: own?.notes || [] };
 }
 /** Every picture of a show on one sheet, with the time when it first appears. */
 function storyboard(film) {
@@ -242,7 +251,7 @@ const TOOLS = {
   async play_show(a) {
     const f = await plan(a), r = rehearse(f);
     if (!a.preview) { film = f; post({ type: "film", film: f }); await wait({ settle: true, limit: 900 }); }
-    const notes = [`${(f.frames / FPS).toFixed(1)} seconds, ${r.cuts} cuts.`, r.late > 2 ? `Some cuts arrive up to ${r.late} frames late: leave more time between them, or make the pictures more alike.` : "Every cut is on time.", r.skipped + r.missed ? `${r.skipped + r.missed} small changes were left out to keep up.` : ""];
+    const notes = [`${(f.frames / FPS).toFixed(1)} seconds, ${r.cuts} cuts.`, r.late > 2 ? `Some cuts arrive up to ${r.late} frames late: leave more time between them, or make the pictures more alike.` : "Every cut is on time.", r.skipped + r.missed ? `${r.skipped + r.missed} small changes were left out to keep up.` : "", ...f.notes];
     return { content: [{ type: "text", text: `${a.preview ? "Not played yet. " : "Playing on the NES now, with sound. "}${notes.filter(Boolean).join(" ")} The sheet shows the pictures, up to 48, exactly as the NES draws them.` }, storyboard(f)] };
   },
   async draw(a) {

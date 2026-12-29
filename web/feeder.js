@@ -1,6 +1,7 @@
 // Decides what goes down the controller cable each frame: pictures, sprites, sound, buttons and programs.
 import { VBUF, OAM, USER, USER_END, NAMES, AT } from "./monitor.js";
 import { Film, PLAYER } from "./film.js";
+import { TALKER } from "./talker.js";
 
 const ROOM = 135;         // stream bytes per frame that the NES can read in time
 const BLANK_TIME = 1580;  // CPU cycles of drawing that fit in vertical blank next to the sprite copy
@@ -25,7 +26,7 @@ export class Feeder {
   }
   stop() { if (this.program?.sent && !this.film) this.forget(); this.program = null; }
   /** A show with sound. Its player is a program that takes over the whole console until the end. */
-  screen(film) { if (this.film) return this.after(() => this.screen(film)); this.stop(); this.music = null; this.quiet = true; this.scene = null; this.program = { ...PLAYER, film, step: 0, sent: false }; }
+  screen(film) { if (this.film) return this.after(() => this.screen(film)); this.stop(); this.music = null; this.quiet = true; this.scene = null; this.program = { ...(film.talk ? TALKER : PLAYER), film, step: 0, sent: false }; }
   /** Bytes that should be waiting: a show must never run dry, everything else is sent when the NES asks. */
   get ahead() { return this.film ? 900 : 0; }
   /** Lets a running show fade out first. */
@@ -129,6 +130,11 @@ export class Feeder {
         p.at += n;
       }
     } else if (p.step === 2) {
+      if (p.table) { // goes where the sprites were: turn them off first
+        const i = p.put ?? -1;
+        if (i < 0) { poke(NAMES.MASK, [0x0a]); p.put = 0; return; }
+        if (i < p.table.bytes.length) { const n = Math.min(ROOM - out.length - 4, p.table.bytes.length - i); poke(p.table.at + i, p.table.bytes.subarray(i, i + n)); p.put += n; return; }
+      }
       if (p.init !== undefined) out.push(255, p.init & 255, p.init >> 8);
       if (p.tick !== undefined) poke(AT.HOOK + 1, [p.tick & 255, p.tick >> 8]);
       p.step = 3;

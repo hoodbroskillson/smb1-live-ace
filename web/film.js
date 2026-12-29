@@ -3,6 +3,7 @@
 // sound output 226 times per frame (13.6 kHz, 7 bits) and in between reads the 198 bytes that change the next picture.
 import { assemble } from "./asm.js";
 import { MONITOR, USER } from "./monitor.js";
+import { talk, DRAWS as FEWER, MOUTH, CHIP } from "./talker.js";
 
 const UNIT = 132, SHORT = 80, DATA = 198, DRAWS = 24, RUN = 6, SAMPLES = DATA + DRAWS + 4;
 const CPU = 39375000 / 22;
@@ -94,16 +95,17 @@ function changes(have, goal) {
 }
 
 export class Film {
-  /** cues: [{ frame, page, pal, cut, shake }] in order. sound: Float32Array of -1..1 at `rate`. frames: length. */
-  constructor({ cues, sound, rate, frames }, known) {
-    Object.assign(this, { cues, sound, rate, frames });
+  /** cues: [{ frame, page, pal, cut, shake }] in order. sound: Float32Array of -1..1 at `rate`. frames: length.
+   *  talk: instead of a sound, what the NES needs to make its own voice and music (speech.js). */
+  constructor({ cues, sound, rate, frames, talk }, known) {
+    Object.assign(this, { cues, sound, rate, frames, talk, draws: talk ? FEWER : DRAWS });
     this.nt = known ? known.nt.map((p) => Int16Array.from(p)) : [0, 1].map(() => new Int16Array(1024).fill(-1)); // -1: not known
     this.shown = known?.shown ?? 0;
     this.n = 0; this.cur = -1; this.job = null; this.error = 0; this.ink = null; this.jolt = 0;
     this.over = false; this.ending = Infinity; this.clock = 0; this.late = []; this.skipped = 0;
   }
   stop() { this.ending = Math.min(this.ending, this.n + 8); }
-  cost(i, page) { return Math.ceil((changes(this.nt[page], this.cues[i].page).length + 3) / DRAWS); }
+  cost(i, page) { return Math.ceil((changes(this.nt[page], this.cues[i].page).length + 3) / this.draws); }
 
   /** Which cue to paint next on the hidden page. Cuts arrive on time; small changes in front of them may be left out. */
   next() {
@@ -126,10 +128,10 @@ export class Film {
     let flip = false;
     if (j) {
       const c = this.cues[j.i], ink = !this.ink || c.pal.some((v, i) => v !== this.ink[i]);
-      while (j.todo.length && q.length < DRAWS * 8) { const at = j.todo.shift(), d = c.page.subarray(at, at + RUN); write(hidden, at, d); this.nt[hidden].set(d, at); }
-      flip = !j.todo.length && now >= c.frame && q.length <= (DRAWS - (ink ? 3 : 0)) * 8;
+      while (j.todo.length && q.length < this.draws * 8) { const at = j.todo.shift(), d = c.page.subarray(at, at + RUN); write(hidden, at, d); this.nt[hidden].set(d, at); }
+      flip = !j.todo.length && now >= c.frame && q.length <= (this.draws - (ink ? 3 : 0)) * 8;
       if (flip) {
-        while (ink && q.length < (DRAWS - 3) * 8) write(hidden, 0, c.page.subarray(0, RUN)); // colours go last: the picture is off by then
+        while (ink && q.length < (this.draws - 3) * 8) write(hidden, 0, c.page.subarray(0, RUN)); // colours go last: the picture is off by then
         if (ink) for (const [a, b, i] of INK) q.push(a, b, ...c.pal.subarray(i, i + RUN));
         this.ink = c.pal; this.shown = hidden; this.skipped += j.i - this.cur - 1; this.cur = j.i; this.job = null;
         this.jolt = c.shake ? 12 : 0;
@@ -137,8 +139,8 @@ export class Film {
       }
     }
     const rest = this.nt[1 - this.shown].subarray(0, RUN);
-    if (q.length < DRAWS * 8 && rest.includes(-1)) rest.fill(0x24);
-    while (q.length < DRAWS * 8) write(1 - this.shown, 0, rest); // nothing left to change: write the same again
+    if (q.length < this.draws * 8 && rest.includes(-1)) rest.fill(0x24);
+    while (q.length < this.draws * 8) write(1 - this.shown, 0, rest); // nothing left to change: write the same again
     const drop = this.jolt > 0 ? (this.jolt-- >> 1 & 1) * Math.ceil(this.jolt / 2) : 0;
     q.push(0, drop, 0x10 | this.shown, 0x0a);
     return q;
@@ -155,8 +157,16 @@ export class Film {
   packet(silent) {
     const q = this.picture(), last = this.n >= Math.min(this.ending, this.frames), long = this.n & 1;
     if (last) this.over = true;
-    q.push(0, last ? 0x80 : long);
     let out;
+    if (this.talk) {
+      const { mouth, chip, hits } = this.talk, k = Math.min(this.n, this.frames - 1), open = this.n < Math.min(this.ending, this.frames - 1);
+      const shape = mouth.slice(k * MOUTH, (k + 1) * MOUTH), notes = chip.slice(k * CHIP, (k + 1) * CHIP);
+      if (!open) { shape.fill(0, 3, 9); notes.set([0x30, 0, 0x30, 0, 0x80, 0, 0x30, 0]); } // the last frames are silent
+      if (!silent) out = Uint8Array.from(talk(q, shape, notes, open ? hits[k] : [], last ? 0x80 : long), (b) => ~b).reverse(); // the stack turns the order round
+      this.n++;
+      return out;
+    }
+    q.push(0, last ? 0x80 : long);
     if (!silent) {
       out = new Uint8Array(SAMPLES + DATA);
       for (let k = 0, o = 0; k < SAMPLES; k++) {
